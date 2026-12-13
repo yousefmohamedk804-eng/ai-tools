@@ -731,12 +731,27 @@ askBtn.addEventListener('click', async function () {
   try {
     var body = await buildRequest(prompt, pickedFile);
     say('بيفكر…');
-    var res = await fetch(ASK_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    var data = await res.json().catch(function () { return null; });
+    var res = null, data = null, lastErr = null;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        res = await fetch(ASK_ENDPOINT, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        data = await res.json().catch(function () { return null; });
+        lastErr = null;
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (attempt === 0) {
+          say('مفيش اتصال، بحاول تاني…');
+          await new Promise(function (r) { setTimeout(r, 1500); });
+        }
+      }
+    }
+    if (lastErr) throw lastErr;
     if (res.ok && data && data.answer) {
       var note = (body.notes && body.notes.length) ? '\n\n— ' + body.notes.join('\n— ') : '';
       askOut.textContent = data.answer + note;
