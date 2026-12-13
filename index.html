@@ -225,6 +225,13 @@
     .pick { animation: fade .18s ease-out; }
     @keyframes fade { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
   }
+
+  @media print {
+    body > main { display: none !important; }
+    #docView { position: static !important; display: block !important; padding: 0 !important; }
+    #docView > div:first-child { display: none !important; }
+    #docBody { font-size: 12.5pt; line-height: 1.8; }
+  }
 </style>
 </head>
 <body>
@@ -265,6 +272,9 @@
       <span class="hint" style="margin:0">لحد ٣ ملفات: كتاب + امتحان مثلاً</span>
     </div>
     <div id="fileList" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
+    <div id="jobs" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" data-job="summarize" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">لخصلي الملف</button>
+    </div>
     <p style="margin-top:10px"><button class="btn btn-primary" id="askBtn" type="button">ابعت</button></p>
     <div id="askOut" hidden style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.05);white-space:pre-wrap;line-height:1.8"></div>
   </section>
@@ -527,7 +537,7 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var BUILD = 'v10';
+var BUILD = 'v11';
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
 var MAX_DOC_CHARS = 280000;
 var MAX_ATTACH_CHARS = 4200000;
@@ -891,6 +901,124 @@ function checkBuild() {
 }
 setTimeout(checkBuild, 1200);
 
+var docView = document.getElementById('docView');
+var docTitle = document.getElementById('docTitle');
+var docBody = document.getElementById('docBody');
+var docPrint = document.getElementById('docPrint');
+var docClose = document.getElementById('docClose');
+
+docClose.addEventListener('click', function () { docView.hidden = true; });
+docPrint.addEventListener('click', function () { window.print(); });
+
+function esc(s) {
+  return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; });
+}
+
+function renderDoc(title, html) {
+  docTitle.textContent = title;
+  docBody.innerHTML = html;
+  docView.hidden = false;
+  docView.scrollTop = 0;
+}
+
+function docParagraphs(text) {
+  return String(text || '').split(/\n{2,}/).map(function (p) {
+    p = p.trim();
+    if (!p) return '';
+    if (/^[-*•]\s/.test(p)) {
+      var items = p.split(/\n/).map(function (l) { return '<li>' + esc(l.replace(/^[-*•]\s*/, '')) + '</li>'; }).join('');
+      return '<ul style="margin:8px 0;padding-inline-start:22px">' + items + '</ul>';
+    }
+    if (/^#{1,3}\s/.test(p)) return '<h3 style="margin:14px 0 6px;font-size:16px">' + esc(p.replace(/^#{1,3}\s*/, '')) + '</h3>';
+    return '<p style="margin:8px 0">' + esc(p).replace(/\n/g, '<br>') + '</p>';
+  }).join('');
+}
+
+async function askModel(prompt) {
+  var res = await fetch(ASK_ENDPOINT, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-App-Build': BUILD },
+    body: JSON.stringify({ prompt: prompt, attachments: [] })
+  });
+  var d = await res.json().catch(function () { return null; });
+  if (!res.ok || !d || !d.answer) {
+    throw new Error((d && (d.message || d.error)) || ('HTTP ' + res.status));
+  }
+  return d.answer;
+}
+
+function chunkPages(pages, budget) {
+  var chunks = [];
+  var cur = '';
+  pages.forEach(function (p) {
+    var block = '\n[صفحة ' + p.n + ']\n' + p.text + '\n';
+    if (cur.length + block.length > budget && cur) {
+      chunks.push(cur);
+      cur = '';
+    }
+    cur += block;
+  });
+  if (cur.trim()) chunks.push(cur);
+  return chunks;
+}
+
+async function pagesFromFiles(files, onProgress) {
+  var pages = [];
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i];
+    var name = f.name || ('ملف ' + (i + 1));
+    var type = (f.type || '').toLowerCase();
+    if (type === 'application/pdf' || /\.pdf$/i.test(name)) {
+      var doc = await pdfPages(f, function (done, total) {
+        if (onProgress) onProgress('بقرا ' + name + '… صفحة ' + done + ' من ' + total);
+      });
+      if (doc.scanned) throw new Error(name + ' صور مش نص، مش هينفع ألخصه من غير قراءة بصرية.');
+      pages = pages.concat(doc.pages);
+    } else if (/^text\//.test(type) || /\.(txt|md|csv|srt|vtt)$/i.test(name)) {
+      var t = await f.text();
+      pages.push({ n: 1, text: t.slice(0, 200000) });
+    } else {
+      throw new Error('الملف ' + name + ' مش نص. للتلخيص محتاج PDF فيه كلام أو ملف نصي.');
+    }
+  }
+  return pages;
+}
+
+async function jobSummarize(files, extra) {
+  var pages = await pagesFromFiles(files, function (msg) { say(msg); });
+  var chunks = chunkPages(pages, 45000);
+  var parts = [];
+  for (var i = 0; i < chunks.length; i++) {
+    say('بلخص الجزء ' + (i + 1) + ' من ' + chunks.length + '…');
+    var a = await askModel('لخص الجزء ده من الكتاب في نقاط قصيرة ومفيدة، واذكر أرقام الصفحات اللي جبت منها كل نقطة. اكتب بالعربي المصري الواضح.\n' + (extra ? 'ملاحظة من الطالب: ' + extra + '\n' : '') + chunks[i]);
+    parts.push('### الجزء ' + (i + 1) + '\n' + a);
+  }
+  say('بجمع الملخص…');
+  var merged = await askModel('دول ملخصات أجزاء من نفس الكتاب. اجمعهم في ملخص واحد مرتب بعناوين، من غير تكرار، واذكر أرقام الصفحات. اكتب بالعربي المصري.\n\n' + parts.join('\n\n').slice(0, 120000));
+  renderDoc('ملخص: ' + (files[0] ? files[0].name : 'الملف'), docParagraphs(merged) +
+    '<p style="margin-top:16px;color:#666;font-size:13px">من ' + pages.length + ' صفحة، اتقسمت على ' + chunks.length + ' جزء.</p>');
+  return merged;
+}
+
+document.getElementById('jobs').addEventListener('click', async function (e) {
+  var b = e.target;
+  while (b && b !== this && !(b.getAttribute && b.getAttribute('data-job'))) b = b.parentNode;
+  if (!b || b === this) return;
+  var job = b.getAttribute('data-job');
+  if (!pickedFiles.length) { say('ارفق ملف الأول، وبعدين اختار العملية.'); return; }
+  askBtn.disabled = true;
+  fileBtn.disabled = true;
+  try {
+    if (job === 'summarize') await jobSummarize(pickedFiles, askInput.value.trim());
+  } catch (err) {
+    say((err && err.message) ? err.message : 'حصل خطأ. جرب تاني.');
+  } finally {
+    askBtn.disabled = false;
+    fileBtn.disabled = false;
+  }
+});
+
 askBtn.addEventListener('click', async function () {
   var prompt = askInput.value.trim();
   if (!prompt && !pickedFiles.length) { say('اكتب طلبك أو ارفق ملف الأول.'); return; }
@@ -957,5 +1085,16 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
+  <div id="docView" hidden style="position:fixed;inset:0;background:#fff;z-index:9999;overflow:auto;padding:16px 14px 80px">
+    <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <strong id="docTitle" style="font-size:16px"></strong>
+      <span style="display:flex;gap:6px">
+        <button id="docPrint" type="button" style="font:inherit;padding:9px 14px;border-radius:999px;border:0;background:#0d7a6f;color:#fff;cursor:pointer">حفظ PDF / طباعة</button>
+        <button id="docClose" type="button" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:#fff;cursor:pointer">اقفل</button>
+      </span>
+    </div>
+    <div id="docBody" style="line-height:1.9;font-size:15px"></div>
+  </div>
+
 </body>
 </html>
