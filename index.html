@@ -278,6 +278,7 @@
       <button type="button" data-job="exam" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">حل الامتحان من الكتاب</button>
       <button type="button" data-job="slides" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">بريزنتيشن</button>
       <button type="button" data-job="bank" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">بنك أسئلة</button>
+      <button type="button" data-job="video" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">فيديو ← PDF</button>
     </div>
     <p style="margin-top:10px"><button class="btn btn-primary" id="askBtn" type="button">ابعت</button></p>
     <div id="askOut" hidden style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.05);white-space:pre-wrap;line-height:1.8"></div>
@@ -552,7 +553,7 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var BUILD = 'v13';
+var BUILD = 'v14';
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
 var MAX_DOC_CHARS = 280000;
 var MAX_ATTACH_CHARS = 4200000;
@@ -643,7 +644,7 @@ function imageToJpeg(file, maxSide, quality) {
   });
 }
 
-async function videoFrames(file) {
+async function videoFrames(file, maxFrames) {
   var url = URL.createObjectURL(file);
   var v = document.createElement('video');
   v.src = url; v.muted = true; v.playsInline = true; v.preload = 'auto';
@@ -653,7 +654,7 @@ async function videoFrames(file) {
     setTimeout(function () { reject(new Error('الفيديو واخد وقت كبير في التحميل. جرب فيديو أقصر.')); }, 25000);
   });
   var dur = isFinite(v.duration) ? v.duration : 0;
-  var n = 6, frames = [];
+  var n = Math.max(4, Math.min(maxFrames || 6, 14)), frames = [];
   for (var i = 0; i < n; i++) {
     var t = dur ? Math.min(dur - 0.1, dur * (i + 0.5) / n) : 0;
     await new Promise(function (resolve) {
@@ -1168,6 +1169,44 @@ async function jobSlides(files, extra) {
     '<p style="color:#666">لو مش لاقيه، افتح مدير التنزيلات في المتصفح. عدد الشرائح: ' + (1 + (json.slides || []).length) + '.</p>');
 }
 
+async function jobMediaToPdf(files, extra) {
+  var file = null;
+  for (var i = 0; i < files.length; i++) {
+    var t = (files[i].type || '').toLowerCase();
+    if (/^video\//.test(t) || /\.(mp4|mov|m4v|webm)$/i.test(files[i].name || '')) { file = files[i]; break; }
+  }
+  if (!file) throw new Error('ارفق فيديو (mp4 أو mov).');
+  say('بستخرج لقطات من الفيديو…');
+  var vf = await videoFrames(file, 12);
+  var imgs = vf.frames.map(function (f) { return { mime: 'image/jpeg', data: f.data }; });
+  say('بوصف اللقطات…');
+  var desc = await askModelWithImages(
+    'دول ' + imgs.length + ' لقطة من فيديو، كل لقطة ورا التانية بفرق زمني. اكتب لكل لقطة سطر واحد بالعربي يوصف اللي فيها، ' +
+    'وبعدهم جملتين: الفيديو عن إيه بشكل عام. رتب الإجابة بالشكل:\n' +
+    imgs.map(function (_, i) { return (i + 1) + '. <وصف>'; }).join('\n') + '\nالخلاصة: <جملتين>' +
+    (extra ? '\nملاحظة الطالب: ' + extra : ''),
+    imgs
+  );
+  var lines = desc.split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+  var cards = vf.frames.map(function (f, i) {
+    var caption = '';
+    for (var j = 0; j < lines.length; j++) {
+      if (lines[j].indexOf((i + 1) + '.') === 0 || lines[j].indexOf((i + 1) + ')') === 0) {
+        caption = lines[j].replace(/^\d+[.)]\s*/, '');
+        break;
+      }
+    }
+    return '<div style="margin:14px 0;page-break-inside:avoid">' +
+      '<div style="font-size:12px;color:#666">الدقيقة ' + Math.floor(f.at / 60) + ':' + ('0' + (f.at % 60)).slice(-2) + '</div>' +
+      '<img src="data:image/jpeg;base64,' + f.data + '" style="width:100%;border-radius:10px;border:1px solid #ddd">' +
+      (caption ? '<p style="margin:6px 0">' + esc(caption) + '</p>' : '') +
+      '</div>';
+  }).join('');
+  var summary = (desc.match(/الخلاصة:([\s\S]*)/) || [])[1] || '';
+  renderDoc('الفيديو في PDF', '<p style="color:#666;font-size:13px">' + esc(file.name) + ' · ' + vf.duration + ' ثانية · ' + vf.frames.length + ' لقطة</p>' +
+    (summary ? '<p><strong>الخلاصة:</strong> ' + esc(summary.trim()) + '</p>' : '') + cards);
+}
+
 document.getElementById('jobs').addEventListener('click', async function (e) {
   var b = e.target;
   while (b && b !== this && !(b.getAttribute && b.getAttribute('data-job'))) b = b.parentNode;
@@ -1183,6 +1222,7 @@ document.getElementById('jobs').addEventListener('click', async function (e) {
     else if (job === 'exam') await jobExam(pickedFiles, extra);
     else if (job === 'slides') await jobSlides(pickedFiles, extra);
     else if (job === 'bank') await jobBank(pickedFiles, extra);
+    else if (job === 'video') await jobMediaToPdf(pickedFiles, extra);
   } catch (err) {
     say((err && err.message) ? err.message : 'حصل خطأ. جرب تاني.');
   } finally {
