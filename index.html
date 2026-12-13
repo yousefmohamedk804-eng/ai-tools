@@ -254,17 +254,6 @@
     <p class="hint" id="hint">اختار من فوق، وأنا أقولك تفتح أنهي أداة وليه.</p>
   </section>
 
-  <section class="block" id="keyBlock">
-    <h2 class="block-title">إعداد لمرة واحدة (اختياري)</h2>
-    <p class="hint" style="margin-bottom:8px">لو حطيت مفتاح Gemini بتاعك هنا، التطبيق يشتغل مباشرة من تليفونك لجوجل: ملفات أكبر، ريكورد، فيديو، وكل الكتاب في مرة. المفتاح بيتخزن على تليفونك بس، ومش بيتبعت لحد غير جوجل.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <input id="keyInput" type="password" placeholder="الصق المفتاح هنا (AIza…)" autocomplete="off" spellcheck="false" style="flex:1;min-width:200px;padding:11px 12px;border-radius:12px;border:1px solid rgba(0,0,0,.18);font:inherit">
-      <button id="keySave" type="button" style="font:inherit;padding:10px 16px;border-radius:999px;border:0;background:#0d7a6f;color:#fff;cursor:pointer">حفظ</button>
-      <button id="keyClear" type="button" hidden style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.14);background:#fff;cursor:pointer">امسح المفتاح</button>
-    </div>
-    <p id="keyStatus" class="hint" style="margin-top:8px"></p>
-    <p class="hint" style="margin-top:6px">هات المفتاح من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> ← زرار «Create API key» ← انسخ الكود الطويل اللي بيبدأ بـ AIza.</p>
-  </section>
 
   <section class="block" id="askBlock">
     <h2 class="block-title">اكتب طلبك، أو ابعت ملف</h2>
@@ -538,128 +527,12 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var BUILD = 'v8';
+var BUILD = 'v9';
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
 var MAX_DOC_CHARS = 140000;
 var MAX_ATTACH_CHARS = 4200000;
 var MAX_FILES = 3;
 var MAX_TEXT_FILE = 150000;
-
-var KEY_STORE = 'gemini_key';
-var MODEL_STORE = 'gemini_model';
-var keyInput = document.getElementById('keyInput');
-var keySave = document.getElementById('keySave');
-var keyClear = document.getElementById('keyClear');
-var keyStatus = document.getElementById('keyStatus');
-
-function getKey() {
-  try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; }
-}
-function getModel() {
-  try { return localStorage.getItem(MODEL_STORE) || 'gemini-3-flash-preview'; } catch (e) { return 'gemini-3-flash-preview'; }
-}
-function renderKeyState(msg, bad) {
-  var k = getKey();
-  if (msg) {
-    keyStatus.textContent = msg;
-    keyStatus.style.color = bad ? '#a33' : '#0d7a6f';
-  } else if (k) {
-    keyStatus.textContent = 'المفتاح محفوظ على تليفونك ✓ (' + getModel() + ')';
-    keyStatus.style.color = '#0d7a6f';
-  } else {
-    keyStatus.textContent = 'من غير مفتاح، التطبيق بيستخدم السيرفر المجاني (أبطأ وحدود أقل).';
-    keyStatus.style.color = '';
-  }
-  keyClear.hidden = !k;
-  keyInput.value = '';
-  keyInput.placeholder = k ? 'مفتاح محفوظ — الصق مفتاح جديد لو عايز تغيّره' : 'الصق المفتاح هنا (AIza…)';
-}
-
-async function validateKey(key) {
-  var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
-    headers: { 'x-goog-api-key': key }
-  });
-  var d = await r.json().catch(function () { return null; });
-  if (!r.ok) {
-    var m = (d && d.error && d.error.message) || ('HTTP ' + r.status);
-    throw new Error(m);
-  }
-  var names = (d.models || []).map(function (m) { return String(m.name || '').replace('models/', ''); });
-  var canGen = {};
-  (d.models || []).forEach(function (m) {
-    if ((m.supportedGenerationMethods || []).indexOf('generateContent') !== -1) {
-      canGen[String(m.name || '').replace('models/', '')] = 1;
-    }
-  });
-  var prefer = ['gemini-3-flash-preview', 'gemini-3-pro-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'];
-  var pick = null;
-  for (var i = 0; i < prefer.length; i++) { if (canGen[prefer[i]]) { pick = prefer[i]; break; } }
-  if (!pick) {
-    var flash = names.filter(function (n) { return canGen[n] && /flash/i.test(n) && !/image|tts|audio|live/i.test(n); });
-    pick = flash[0] || null;
-  }
-  if (!pick) throw new Error('المفتاح شغال بس مفيش موديل نصوص متاح عليه.');
-  return pick;
-}
-
-keySave.addEventListener('click', async function () {
-  var key = (keyInput.value || '').trim();
-  if (!key) { renderKeyState('الصق المفتاح الأول.', true); return; }
-  keySave.disabled = true;
-  renderKeyState('بجرب المفتاح…');
-  try {
-    var model = await validateKey(key);
-    try { localStorage.setItem(KEY_STORE, key); localStorage.setItem(MODEL_STORE, model); } catch (e) {}
-    renderKeyState('المفتاح شغال، اتخزن على تليفونك ✓ (' + model + ')');
-  } catch (e) {
-    renderKeyState('المفتاح مش شغال: ' + ((e && e.message) || 'خطأ'), true);
-  } finally {
-    keySave.disabled = false;
-  }
-});
-
-keyClear.addEventListener('click', function () {
-  try { localStorage.removeItem(KEY_STORE); localStorage.removeItem(MODEL_STORE); } catch (e) {}
-  renderKeyState('اتمسح. رجعنا للسيرفر المجاني.');
-});
-
-renderKeyState();
-
-async function askGoogle(prompt, attachments) {
-  var key = getKey();
-  var model = getModel();
-  var parts = [{ text: prompt }];
-  (attachments || []).forEach(function (a) {
-    parts.push({ inline_data: { mime_type: a.mime, data: a.data } });
-  });
-  var res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-    method: 'POST',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: parts }],
-      generationConfig: { thinkingConfig: { thinkingBudget: 0 }, maxOutputTokens: 4096 }
-    })
-  });
-  var data = await res.json().catch(function () { return null; });
-  if (!res.ok) {
-    var err = (data && data.error) || {};
-    var msg = err.message || ('HTTP ' + res.status);
-    if (res.status === 400 && /API key not valid/i.test(msg)) msg = 'المفتاح مرفوض من جوجل. امسحه والصق واحد جديد.';
-    if (res.status === 403) msg = 'المفتاح مش مفعّل على المشروع، أو الخدمة مقفولة.';
-    if (res.status === 429) msg = 'خلص حد الاستخدام دلوقتي. استنى دقيقة وجرب.';
-    var e2 = new Error(msg);
-    e2.httpStatus = res.status;
-    throw e2;
-  }
-  var text = ((data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
-    .map(function (p) { return p.text || ''; }).join('').trim();
-  if (!text) {
-    var fin = data && data.candidates && data.candidates[0] && data.candidates[0].finishReason;
-    throw new Error(fin === 'SAFETY' ? 'الموديل رفض يجاوب على المحتوى ده.' : 'رد فاضي من الموديل. جرب تاني.');
-  }
-  return text;
-}
 
 var askInput = document.getElementById('askInput');
 var askBtn = document.getElementById('askBtn');
@@ -882,21 +755,8 @@ function instructions() {
     'لو الإجابة مش موجودة في النص اللي معاك، قول بصراحة إنها مش موجودة في الجزء اللي قريته، ومتألفش حاجة.';
 }
 
-function fileToBase64(file) {
-  return new Promise(function (resolve, reject) {
-    var fr = new FileReader();
-    fr.onload = function () {
-      var t = String(fr.result || '');
-      resolve(t.slice(t.indexOf(',') + 1));
-    };
-    fr.onerror = function () { reject(new Error('مش قادر أقرا الملف.')); };
-    fr.readAsDataURL(file);
-  });
-}
-
 async function buildRequest(prompt, files) {
   var body = { prompt: prompt, attachments: [], notes: [] };
-  var native = !!getKey();
   var docText = '';
   var imgParts = [];
   var queryForPick = prompt;
@@ -911,12 +771,6 @@ async function buildRequest(prompt, files) {
     var isText = /^text\//.test(type) || /\.(txt|md|csv|json|srt|vtt)$/i.test(name);
 
     if (isPdf) {
-      if (native && file.size <= 15 * 1024 * 1024) {
-        say('بجهز ' + name + '…');
-        body.attachments.push({ mime: 'application/pdf', data: await fileToBase64(file) });
-        body.notes.push(name + ': اتبعت كـ PDF كامل (' + humanSize(file.size) + ')');
-        continue;
-      }
       say('بقرا ' + name + '…');
       var doc = await pdfPages(file, function (done, total) {
         say('بقرا ' + name + '… صفحة ' + done + ' من ' + total);
@@ -925,22 +779,16 @@ async function buildRequest(prompt, files) {
         doc.images.forEach(function (d) { imgParts.push({ mime: 'image/jpeg', data: d }); });
         body.notes.push(name + ': ملف صور، بعت أول ' + doc.images.length + ' صفحة من ' + doc.totalPages);
       } else {
-        var pick = pickPages(doc.pages, queryForPick, native ? 700000 : MAX_DOC_CHARS);
+        var pick = pickPages(doc.pages, queryForPick, MAX_DOC_CHARS);
         docText += docBlock(name, pick, doc.totalPages);
         body.notes.push(name + ': ' + doc.totalPages + ' صفحة' +
           (pick.selected ? '، بعت ' + pick.chosen.length + ' صفحة أقرب لسؤالك من أصل ' + doc.totalPages : ''));
       }
     } else if (isImage) {
       say('بجهز الصورة…');
-      imgParts.push({ mime: 'image/jpeg', data: await imageToJpeg(file, native ? 2200 : 1568, 0.88) });
+      imgParts.push({ mime: 'image/jpeg', data: await imageToJpeg(file, 1568, 0.85) });
       body.notes.push(name + ': صورة');
     } else if (isVideo) {
-      if (native && file.size <= 15 * 1024 * 1024) {
-        say('بجهز ' + name + '…');
-        body.attachments.push({ mime: file.type || 'video/mp4', data: await fileToBase64(file) });
-        body.notes.push(name + ': اتبعت كفيديو كامل (' + humanSize(file.size) + ')');
-        continue;
-      }
       say('بستخرج لقطات من ' + name + '…');
       var vf = await videoFrames(file);
       vf.frames.forEach(function (f) {
@@ -959,8 +807,7 @@ async function buildRequest(prompt, files) {
   }
 
   var full = prompt + (docText ? docText + instructions() : '');
-  var promptCap = native ? 900000 : 290000;
-  if (full.length > promptCap) full = full.slice(0, promptCap) + '\n…(اتقطع)';
+  if (full.length > 290000) full = full.slice(0, 290000) + '\n…(اتقطع)';
   body.prompt = full;
 
   var total = imgParts.reduce(function (s, a) { return s + a.data.length; }, 0);
@@ -1033,16 +880,6 @@ askBtn.addEventListener('click', async function () {
   try {
     var body = await buildRequest(prompt, pickedFiles);
     say('بيفكر…');
-    if (getKey()) {
-      try {
-        var direct = await askGoogle(body.prompt, body.attachments);
-        var noteK = (body.notes && body.notes.length) ? '\n\n— ' + body.notes.join('\n— ') : '';
-        askOut.textContent = direct + noteK;
-      } catch (eD) {
-        askOut.textContent = (eD && eD.message) ? eD.message : 'حصل خطأ. جرب تاني.';
-      }
-      return;
-    }
     var res = null, data = null, lastErr = null;
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
