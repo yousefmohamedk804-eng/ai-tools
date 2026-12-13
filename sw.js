@@ -1,5 +1,5 @@
 /* Offline cache for the AI tools page. Bump CACHE when the page changes. */
-var CACHE = 'ai-tools-v2';
+var CACHE = 'ai-tools-v3';
 var ASSETS = [
   './',
   './index.html',
