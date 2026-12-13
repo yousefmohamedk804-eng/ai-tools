@@ -1,5 +1,5 @@
 /* Offline cache for the AI tools page. Bump CACHE when the page changes. */
-var CACHE = 'ai-tools-v5';
+var CACHE = 'ai-tools-v6';
 var ASSETS = [
   './',
   './index.html',
@@ -37,6 +37,7 @@ self.addEventListener('fetch', function (event) {
   if (request.method !== 'GET') return;
   var url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf('version.json') !== -1) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
