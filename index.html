@@ -297,6 +297,17 @@
   </footer>
 </main>
 
+  <div id="docView" hidden style="position:fixed;inset:0;background:#fff;z-index:9999;overflow:auto;padding:16px 14px 80px">
+    <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <strong id="docTitle" style="font-size:16px"></strong>
+      <span style="display:flex;gap:6px">
+        <button id="docPrint" type="button" style="font:inherit;padding:9px 14px;border-radius:999px;border:0;background:#0d7a6f;color:#fff;cursor:pointer">حفظ PDF / طباعة</button>
+        <button id="docClose" type="button" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:#fff;cursor:pointer">اقفل</button>
+      </span>
+    </div>
+    <div id="docBody" style="line-height:1.9;font-size:15px"></div>
+  </div>
+
 <script>
 var JOBS = [
   { label: 'ملف أو محاضرة', pick: 'Gemini Notebook', url: 'https://notebook.google/',
@@ -537,7 +548,7 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var BUILD = 'v11';
+var BUILD = 'v12';
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
 var MAX_DOC_CHARS = 280000;
 var MAX_ATTACH_CHARS = 4200000;
@@ -1085,16 +1096,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-  <div id="docView" hidden style="position:fixed;inset:0;background:#fff;z-index:9999;overflow:auto;padding:16px 14px 80px">
-    <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <strong id="docTitle" style="font-size:16px"></strong>
-      <span style="display:flex;gap:6px">
-        <button id="docPrint" type="button" style="font:inherit;padding:9px 14px;border-radius:999px;border:0;background:#0d7a6f;color:#fff;cursor:pointer">حفظ PDF / طباعة</button>
-        <button id="docClose" type="button" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:#fff;cursor:pointer">اقفل</button>
-      </span>
-    </div>
-    <div id="docBody" style="line-height:1.9;font-size:15px"></div>
-  </div>
 
 </body>
 </html>
