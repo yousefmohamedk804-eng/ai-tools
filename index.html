@@ -274,6 +274,10 @@
     <div id="fileList" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
     <div id="jobs" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" data-job="summarize" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">لخصلي الملف</button>
+      <button type="button" data-job="bilingual" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">إنجليزي + عربي + شرح مصري</button>
+      <button type="button" data-job="exam" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">حل الامتحان من الكتاب</button>
+      <button type="button" data-job="slides" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">بريزنتيشن</button>
+      <button type="button" data-job="bank" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">بنك أسئلة</button>
     </div>
     <p style="margin-top:10px"><button class="btn btn-primary" id="askBtn" type="button">ابعت</button></p>
     <div id="askOut" hidden style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.05);white-space:pre-wrap;line-height:1.8"></div>
@@ -548,7 +552,7 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var BUILD = 'v12';
+var BUILD = 'v13';
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
 var MAX_DOC_CHARS = 280000;
 var MAX_ATTACH_CHARS = 4200000;
@@ -1012,6 +1016,158 @@ async function jobSummarize(files, extra) {
   return merged;
 }
 
+function splitBookAndExam(files) {
+  var book = null, exam = [];
+  files.forEach(function (f) {
+    var name = f.name || '';
+    var type = (f.type || '').toLowerCase();
+    var isPdf = type === 'application/pdf' || /\.pdf$/i.test(name);
+    var isImg = /^image\//.test(type);
+    if (isImg) { exam.push(f); return; }
+    if (isPdf || /^text\//.test(type)) {
+      if (!book) book = f; else exam.push(f);
+      return;
+    }
+    exam.push(f);
+  });
+  return { book: book, exam: exam };
+}
+
+async function jobBilingual(files, extra) {
+  var pages = await pagesFromFiles(files, function (m) { say(m); });
+  var chunks = chunkPages(pages, 5000);
+  var cap = Math.min(chunks.length, 40);
+  var out = [];
+  for (var i = 0; i < cap; i++) {
+    say('بشتغل على الجزء ' + (i + 1) + ' من ' + cap + '…');
+    var a = await askModel(
+      'الجزء ده من كتاب تمريض. اعمله تلات حاجات، وكل واحدة بعنوانها:\n' +
+      'EN: نفس المحتوى بالإنجليزي الواضح والمختصر.\n' +
+      'AR: ترجمة عربية فصحى مبسطة.\n' +
+      'شرح: شرح بالمصري كأنك بتشرح لطالب تمريض قبل الامتحان، بنقاط قصيرة.\n' +
+      'متضيفش حاجة مش موجودة في النص.\n' + (extra ? 'ملاحظة: ' + extra + '\n' : '') + chunks[i]
+    );
+    out.push('<h2 style="margin:18px 0 6px;font-size:15px;color:#0d5c54">الجزء ' + (i + 1) + '</h2>' + docParagraphs(a));
+  }
+  renderDoc('الكتاب إنجليزي + عربي + شرح مصري', out.join('') +
+    '<p style="margin-top:16px;color:#666;font-size:13px">' + pages.length + ' صفحة، اتعمل منها ' + cap +
+    ' جزء' + (chunks.length > cap ? ' (الكتاب أطول، الباقي في طلب تاني)' : '') + '.</p>');
+}
+
+async function jobExam(files, extra) {
+  var split = splitBookAndExam(files);
+  if (!split.book || !split.exam.length) throw new Error('ارفق الكتاب والامتحان مع بعض (ملفين).');
+  var pages = await pagesFromFiles([split.book], function (m) { say(m); });
+  var pick = pickPages(pages, extra || 'امتحان', 240000);
+  var bookText = docBlock(split.book.name, pick, pages.length);
+  var imgs = [];
+  for (var i = 0; i < split.exam.length; i++) {
+    var f = split.exam[i];
+    var type = (f.type || '').toLowerCase();
+    if (/^image\//.test(type)) {
+      say('بجهز صورة الامتحان…');
+      imgs.push({ mime: 'image/jpeg', data: await imageToJpeg(f, 1568, 0.85) });
+    } else {
+      var doc = await pdfPages(f, function (m) { say(m); });
+      if (doc.scanned) {
+        doc.images.forEach(function (d) { imgs.push({ mime: 'image/jpeg', data: d }); });
+      } else {
+        bookText += '\n\n---\nالامتحان:\n' + doc.pages.map(function (p) { return '[صفحة ' + p.n + '] ' + p.text; }).join('\n');
+      }
+    }
+  }
+  say('بحل الامتحان من الكتاب…');
+  var prompt = 'ده امتحان، ومعاك أجزاء من الكتاب المقرر. حل كل سؤال، واذكر رقم صفحة الكتاب اللي جبت منها الإجابة. ' +
+    'لو سؤال مش موجود في الكتاب، قول إنه مش في الكتاب واجتهد في الإجابة وعلّم عليها.\n' +
+    (extra ? 'ملاحظة: ' + extra + '\n' : '') + bookText;
+  var answer;
+  if (imgs.length) {
+    answer = await askModelWithImages(prompt, imgs);
+  } else {
+    answer = await askModel(prompt);
+  }
+  renderDoc('حل الامتحان من الكتاب', docParagraphs(answer));
+}
+
+async function askModelWithImages(prompt, attachments) {
+  var res = await fetch(ASK_ENDPOINT, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-App-Build': BUILD },
+    body: JSON.stringify({ prompt: prompt, attachments: attachments })
+  });
+  var d = await res.json().catch(function () { return null; });
+  if (!res.ok || !d || !d.answer) throw new Error((d && (d.message || d.error)) || ('HTTP ' + res.status));
+  return d.answer;
+}
+
+async function jobBank(files, extra) {
+  var pages = await pagesFromFiles(files, function (m) { say(m); });
+  var chunks = chunkPages(pages, 9000);
+  var cap = Math.min(chunks.length, 30);
+  var all = [];
+  for (var i = 0; i < cap; i++) {
+    say('بكتب أسئلة الجزء ' + (i + 1) + ' من ' + cap + '…');
+    var a = await askModel(
+      'من الجزء ده اعمل 10 أسئلة اختيار من متعدد بالعربي، كل سؤال 4 اختيارات، وحدد الإجابة الصح، ' +
+      'وبعدها سطر شرح بالمصري ليه دي الإجابة الصح، ورقم الصفحة. رقمهم 1 لحد 10.\n' +
+      (extra ? 'ملاحظة: ' + extra + '\n' : '') + chunks[i]
+    );
+    all.push('<h2 style="margin:18px 0 6px;font-size:15px;color:#0d5c54">أسئلة الجزء ' + (i + 1) + '</h2>' + docParagraphs(a));
+  }
+  renderDoc('بنك أسئلة من الكتاب', all.join('') +
+    '<p style="margin-top:16px;color:#666;font-size:13px">' + (cap * 10) + ' سؤال من ' + pages.length + ' صفحة.</p>');
+}
+
+async function loadScriptOnce(src) {
+  if (document.querySelector('script[data-src="' + src + '"]')) return;
+  await new Promise(function (resolve, reject) {
+    var s = document.createElement('script');
+    s.src = src;
+    s.setAttribute('data-src', src);
+    s.onload = resolve;
+    s.onerror = function () { reject(new Error('مش قادر أحمّل مولّد العرض.')); };
+    document.head.appendChild(s);
+  });
+}
+
+async function jobSlides(files, extra) {
+  var pages = await pagesFromFiles(files, function (m) { say(m); });
+  var pick = pickPages(pages, extra || 'مقدمة عامة', 60000);
+  var text = docBlock(files[0] ? files[0].name : 'المحتوى', pick, pages.length);
+  say('بجهز محتوى العرض…');
+  var raw = await askModel(
+    'اعمل عرض تقديمي للمحاضرة دي (12 شريحة). ارجع JSON فقط بالشكل:\n' +
+    '{"title":"عنوان العرض","subtitle":"سطر تحت العنوان","slides":[{"title":"عنوان الشريحة","bullets":["نقطة","نقطة","نقطة"]}]}\n' +
+    'كل شريحة 3 إلى 5 نقاط قصيرة. المحتوى بالعربي، والمصطلحات الطبية بالإنجليزي بين قوسين.\n' +
+    (extra ? 'ملاحظة: ' + extra + '\n' : '') + text
+  );
+  var json = null;
+  try {
+    var m = raw.match(/\{[\s\S]*\}/);
+    json = JSON.parse(m ? m[0] : raw);
+  } catch (e) {
+    throw new Error('الموديل رجع محتوى مش منظم. جرب تاني.');
+  }
+  say('ببني ملف البوربوينت…');
+  await loadScriptOnce('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
+  var pptx = new window.PptxGenJS();
+  pptx.layout = 'LAYOUT_16x9';
+  var t = pptx.addSlide();
+  t.addText(json.title || 'عرض', { x: 0.6, y: 2.0, w: 8.8, h: 1.2, fontSize: 32, bold: true, align: 'right', rtlMode: true });
+  if (json.subtitle) t.addText(json.subtitle, { x: 0.6, y: 3.2, w: 8.8, h: 0.8, fontSize: 16, align: 'right', rtlMode: true, color: '555555' });
+  (json.slides || []).forEach(function (sl) {
+    var s2 = pptx.addSlide();
+    s2.addText(sl.title || '', { x: 0.5, y: 0.35, w: 9, h: 0.9, fontSize: 24, bold: true, align: 'right', rtlMode: true, color: '0D5C54' });
+    s2.addText((sl.bullets || []).map(function (b) { return { text: String(b), options: { bullet: true } }; }),
+      { x: 0.7, y: 1.4, w: 8.6, h: 4.2, fontSize: 16, align: 'right', rtlMode: true, lineSpacingMultiple: 1.3 });
+  });
+  var fname = 'presentation-' + Date.now() + '.pptx';
+  await pptx.writeFile({ fileName: fname });
+  renderDoc('العرض جاهز', '<p>نزل ملف البوربوينت: <strong>' + esc(fname) + '</strong></p>' +
+    '<p style="color:#666">لو مش لاقيه، افتح مدير التنزيلات في المتصفح. عدد الشرائح: ' + (1 + (json.slides || []).length) + '.</p>');
+}
+
 document.getElementById('jobs').addEventListener('click', async function (e) {
   var b = e.target;
   while (b && b !== this && !(b.getAttribute && b.getAttribute('data-job'))) b = b.parentNode;
@@ -1021,7 +1177,12 @@ document.getElementById('jobs').addEventListener('click', async function (e) {
   askBtn.disabled = true;
   fileBtn.disabled = true;
   try {
-    if (job === 'summarize') await jobSummarize(pickedFiles, askInput.value.trim());
+    var extra = askInput.value.trim();
+    if (job === 'summarize') await jobSummarize(pickedFiles, extra);
+    else if (job === 'bilingual') await jobBilingual(pickedFiles, extra);
+    else if (job === 'exam') await jobExam(pickedFiles, extra);
+    else if (job === 'slides') await jobSlides(pickedFiles, extra);
+    else if (job === 'bank') await jobBank(pickedFiles, extra);
   } catch (err) {
     say((err && err.message) ? err.message : 'حصل خطأ. جرب تاني.');
   } finally {
