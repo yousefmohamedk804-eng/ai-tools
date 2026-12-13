@@ -255,9 +255,15 @@
   </section>
 
   <section class="block" id="askBlock">
-    <h2 class="block-title">أو اكتب طلبك هنا</h2>
-    <p class="hint" style="margin-bottom:10px">اكتب بالبلدي اللي انت عايزه، وهتجيلك الإجابة في نفس المكان.</p>
-    <textarea id="askInput" rows="3" placeholder="مثال: اكتبلي مقدمة تقرير عن الضغط النفسي عند التمريض" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(0,0,0,.18);font:inherit;line-height:1.7;resize:vertical"></textarea>
+    <h2 class="block-title">اكتب طلبك، أو ابعت ملف</h2>
+    <p class="hint" style="margin-bottom:10px">اكتب بالبلدي اللي انت عايزه. ولو معاك كتاب PDF أو صورة أو فيديو، ارفقه وأنا أشتغل عليه.</p>
+    <textarea id="askInput" rows="3" placeholder="مثال: لخصلي الفصل الأول من الكتاب ده" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(0,0,0,.18);font:inherit;line-height:1.7;resize:vertical"></textarea>
+    <input id="fileInput" type="file" accept=".pdf,.txt,.md,.csv,.json,.srt,image/*,video/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
+    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button id="fileBtn" type="button" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.18);background:#fff;cursor:pointer">📎 ارفق ملف</button>
+      <span id="fileMeta" class="hint" style="margin:0"></span>
+      <button id="fileClear" type="button" hidden style="font:inherit;padding:6px 10px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:transparent;color:#8a5a00;cursor:pointer">امسح</button>
+    </div>
     <p style="margin-top:10px"><button class="btn btn-primary" id="askBtn" type="button">ابعت</button></p>
     <div id="askOut" hidden style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.05);white-space:pre-wrap;line-height:1.8"></div>
   </section>
@@ -521,38 +527,223 @@ window.addEventListener('appinstalled', function () {
 });
 
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/run';
+var MAX_ATTACH_CHARS = 4200000; // base64 chars, under the server's 5MB body cap
+var MAX_TEXT_CHARS = 150000;    // extracted book text sent to the model
+
 var askInput = document.getElementById('askInput');
 var askBtn = document.getElementById('askBtn');
 var askOut = document.getElementById('askOut');
+var fileInput = document.getElementById('fileInput');
+var fileBtn = document.getElementById('fileBtn');
+var fileMeta = document.getElementById('fileMeta');
+var pickedFile = null;
+
+function say(t) { askOut.hidden = false; askOut.textContent = t; }
+
+fileBtn.addEventListener('click', function () { fileInput.click(); });
+var fileClear = document.getElementById('fileClear');
+function showPicked() {
+  if (!pickedFile) {
+    fileMeta.textContent = '';
+    fileClear.hidden = true;
+    return;
+  }
+  fileMeta.textContent = pickedFile.name + (pickedFile.size > 0 ? ' · ' + humanSize(pickedFile.size) : '');
+  fileClear.hidden = false;
+}
+fileInput.addEventListener('change', function () {
+  pickedFile = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+  showPicked();
+});
+fileClear.addEventListener('click', function () {
+  pickedFile = null;
+  try { fileInput.value = ''; } catch (e) {}
+  showPicked();
+});
+
+function humanSize(n) {
+  if (n < 1024) return n + ' بايت';
+  if (n < 1048576) return Math.round(n / 1024) + ' كيلو';
+  return (n / 1048576).toFixed(1) + ' ميجا';
+}
+
+function stripDataUrl(u) { return String(u).split(',')[1] || ''; }
+
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise(function (resolve, reject) {
+    var s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload = function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      resolve(window.pdfjsLib);
+    };
+    s.onerror = function () { reject(new Error('مش قادر أحمّل قارئ الـ PDF. جرب من غير الملف.')); };
+    document.head.appendChild(s);
+  });
+}
+
+function imageToJpeg(file, maxSide, quality) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * scale));
+      c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(stripDataUrl(c.toDataURL('image/jpeg', quality)));
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('الصورة مش مقروءة.')); };
+    img.src = url;
+  });
+}
+
+async function videoFrames(file) {
+  var url = URL.createObjectURL(file);
+  var v = document.createElement('video');
+  v.src = url; v.muted = true; v.playsInline = true; v.preload = 'auto';
+  await new Promise(function (resolve, reject) {
+    v.onloadedmetadata = function () { resolve(); };
+    v.onerror = function () { reject(new Error('مش قادر أقرا الفيديو ده.')); };
+    setTimeout(function () { reject(new Error('الفيديو واخد وقت كبير في التحميل. جرب فيديو أقصر.')); }, 20000);
+  });
+  var dur = isFinite(v.duration) ? v.duration : 0;
+  var n = 5, frames = [];
+  for (var i = 0; i < n; i++) {
+    var t = dur ? Math.min(dur - 0.1, dur * (i + 0.5) / n) : 0;
+    await new Promise(function (resolve) {
+      v.onseeked = function () { resolve(); };
+      try { v.currentTime = Math.max(0, t); } catch (e) { resolve(); }
+    });
+    var w = v.videoWidth || 640, h = v.videoHeight || 360;
+    var scale = Math.min(1, 1100 / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    frames.push(stripDataUrl(c.toDataURL('image/jpeg', 0.72)));
+  }
+  URL.revokeObjectURL(url);
+  return { frames: frames, duration: Math.round(dur) };
+}
+
+async function pdfContent(file) {
+  var pdfjsLib = await loadPdfJs();
+  var buf = await file.arrayBuffer();
+  var pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  var text = '';
+  var pages = Math.min(pdf.numPages, 60);
+  for (var i = 1; i <= pages; i++) {
+    var page = await pdf.getPage(i);
+    var tc = await page.getTextContent();
+    text += tc.items.map(function (it) { return it.str; }).join(' ') + '\n\n';
+    if (text.length > MAX_TEXT_CHARS) break;
+  }
+  if (text.replace(/\s/g, '').length > 300) {
+    return { text: text.slice(0, MAX_TEXT_CHARS), totalPages: pdf.numPages, textPages: pages, truncated: text.length > MAX_TEXT_CHARS };
+  }
+  var images = [];
+  var render = Math.min(pdf.numPages, 8);
+  for (var j = 1; j <= render; j++) {
+    var p = await pdf.getPage(j);
+    var vp = p.getViewport({ scale: 1 });
+    var s = Math.min(2, 1300 / Math.max(vp.width, vp.height));
+    vp = p.getViewport({ scale: s });
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+    await p.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    images.push(stripDataUrl(canvas.toDataURL('image/jpeg', 0.78)));
+  }
+  return { images: images, totalPages: pdf.numPages, scanned: true };
+}
+
+async function buildRequest(prompt, file) {
+  var body = { prompt: prompt, attachments: [], notes: [] };
+  if (!file) return body;
+  var name = file.name || 'ملف';
+  var type = (file.type || '').toLowerCase();
+  var isPdf = type === 'application/pdf' || /\.pdf$/i.test(name);
+  var isImage = /^image\//.test(type);
+  var isVideo = /^video\//.test(type);
+  var isText = /^text\//.test(type) || /\.(txt|md|csv|json|srt|vtt)$/i.test(name);
+
+  if (isPdf) {
+    say('بقرا الـ PDF…');
+    var p = await pdfContent(file);
+    if (p.text) {
+      body.prompt = prompt + '\n\n---\nنص الملف (' + name + '، ' + p.totalPages + ' صفحة):\n' + p.text;
+      body.notes.push('قريت نص ' + p.totalPages + ' صفحة من ' + name + (p.truncated ? ' (الكتاب أطول من الحد، قريت أول جزء منه)' : ''));
+    } else {
+      p.images.forEach(function (d) { body.attachments.push({ mime: 'image/jpeg', data: d }); });
+      body.notes.push('الملف صور مش نص، فبعت أول ' + p.images.length + ' صفحة كصور من ' + p.totalPages + ' صفحة');
+    }
+  } else if (isImage) {
+    say('بجهز الصورة…');
+    body.attachments.push({ mime: 'image/jpeg', data: await imageToJpeg(file, 1568, 0.85) });
+    body.notes.push('شفت الصورة');
+  } else if (isVideo) {
+    say('بستخرج لقطات من الفيديو…');
+    var vf = await videoFrames(file);
+    vf.frames.forEach(function (d) { body.attachments.push({ mime: 'image/jpeg', data: d }); });
+    body.notes.push('الفيديو مدته ' + vf.duration + ' ثانية، وبعت منه ' + vf.frames.length + ' لقطة');
+  } else if (isText) {
+    say('بقرا الملف…');
+    var t = (await file.text()).slice(0, MAX_TEXT_CHARS);
+    body.prompt = prompt + '\n\n---\nمحتوى الملف (' + name + '):\n' + t;
+    body.notes.push('قريت ' + name);
+  } else {
+    throw new Error('نوع الملف ده مش مدعوم. ابعت PDF أو صورة أو فيديو أو ملف نص.');
+  }
+
+  var total = body.attachments.reduce(function (s, a) { return s + a.data.length; }, 0);
+  while (total > MAX_ATTACH_CHARS && body.attachments.length > 1) {
+    var dropped = body.attachments.pop();
+    total -= dropped.data.length;
+  }
+  if (total > MAX_ATTACH_CHARS) throw new Error('الملف كبير أوي. جرب ملف أصغر أو صور أقل.');
+  if (body.notes.length) body.prompt = body.prompt + '\n\n(ملاحظة: ' + body.notes.join('، ') + ')';
+  return body;
+}
 
 function askError(d) {
   if (!d) return 'حصل خطأ. جرب تاني.';
-  if (d.error === 'server_missing_key') return 'السيرفر مش لاقي المفتاح.';
-  if (d.status === 400) return 'المفتاح مش مقبول.';
-  if (d.status === 403) return 'المفتاح مش مفعّل على المشروع.';
-  if (d.status === 429) return 'خلص الحد المجاني دلوقتي. استنى دقيقة وجرب.';
+  if (d.error === 'too_large') return 'الملف كبير أوي على السيرفر. جرب ملف أصغر.';
+  if (d.error === 'unsupported_file') return 'نوع الملف مش مدعوم على السيرفر.';
+  if (d.status === 400) return 'السيرفر مش فاهم الطلب. جرب تكتبه بطريقة تانية.';
+  if (d.status === 403) return 'الطلب اترفض. جرب تفتح الصفحة من جديد.';
+  if (d.status === 429) return 'الحد خلص دلوقتي. استنى دقيقة وجرب.';
   if (d.status === 503) return 'الموديل مشغول. جرب بعد شوية.';
-  if (d.status === 500) return 'الموديل وقع. جرب تاني.';
+  if (d.status === 500) return 'السيرفر وقع. جرب تاني.';
   return 'مش عارف أكمّل: ' + (d.message || d.error || 'خطأ غير معروف');
 }
 
-askBtn.addEventListener('click', function () {
+askBtn.addEventListener('click', async function () {
   var prompt = askInput.value.trim();
-  askOut.hidden = false;
-  if (!prompt) { askOut.textContent = 'اكتب طلبك الأول.'; return; }
+  if (!prompt && !pickedFile) { say('اكتب طلبك أو ارفق ملف الأول.'); return; }
+  if (!prompt) prompt = 'اشرحلي الملف ده وقولي أهم اللي فيه.';
   askBtn.disabled = true;
-  askOut.textContent = 'بيفكر…';
-  fetch(ASK_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt: prompt })
-  })
-    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-    .then(function (res) {
-      askOut.textContent = (res.ok && res.d.answer) ? res.d.answer : askError(res.d);
-    })
-    .catch(function () { askOut.textContent = 'مفيش اتصال بالسيرفر. جرب تاني.'; })
-    .then(function () { askBtn.disabled = false; });
+  fileBtn.disabled = true;
+  say('بجهز الطلب…');
+  try {
+    var body = await buildRequest(prompt, pickedFile);
+    say('بيفكر…');
+    var res = await fetch(ASK_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    var data = await res.json().catch(function () { return null; });
+    askOut.textContent = (res.ok && data && data.answer) ? data.answer : askError(data);
+  } catch (e) {
+    askOut.textContent = (e && e.message) ? e.message : 'حصل خطأ. جرب تاني.';
+  } finally {
+    askBtn.disabled = false;
+    fileBtn.disabled = false;
+  }
 });
 
 if ('serviceWorker' in navigator) {
