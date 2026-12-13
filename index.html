@@ -553,7 +553,7 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var BUILD = 'v14';
+var BUILD = 'v15';
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
 var MAX_DOC_CHARS = 280000;
 var MAX_ATTACH_CHARS = 4200000;
@@ -1177,8 +1177,8 @@ async function jobMediaToPdf(files, extra) {
   }
   if (!file) throw new Error('ارفق فيديو (mp4 أو mov).');
   say('بستخرج لقطات من الفيديو…');
-  var vf = await videoFrames(file, 12);
-  var imgs = vf.frames.map(function (f) { return { mime: 'image/jpeg', data: f.data }; });
+  var vf = await videoFrames(file, 8);
+  var imgs = vf.frames.slice(0, 8).map(function (f) { return { mime: 'image/jpeg', data: f.data }; });
   say('بوصف اللقطات…');
   var desc = await askModelWithImages(
     'دول ' + imgs.length + ' لقطة من فيديو، كل لقطة ورا التانية بفرق زمني. اكتب لكل لقطة سطر واحد بالعربي يوصف اللي فيها، ' +
