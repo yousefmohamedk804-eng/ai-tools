@@ -238,7 +238,7 @@
   <div class="callout">
     <h2>الأدوات بتفتح برّه الصفحة</h2>
     <p>كل زرار هنا بيفتح الموقع نفسه في تاب جديد، في المتصفح بتاعك وبحسابك انت. الصفحة دي مش بتشوف اللي بتعمله جوه الأدوات، ومفيش حاجة بتتسجل عندها.</p>
-    <p style="margin-top:8px">الاستثناء الوحيد: اللي بتكتبه في خانة «اكتب طلبك» بيتبعت للسيرفر بتاعك، وبعدين لجوجل عشان تجاوبك. مش بيتسجل عند حد تاني.</p>
+    <p style="margin-top:8px">الاستثناء الوحيد: اللي بتكتبه أو بترفقه في خانة الطلب بيتبعت للسيرفر بتاعك، وبعدين لجوجل عشان تجاوبك. مش بيتسجل عند حد تاني.</p>
   </div>
 
   <section class="block">
@@ -737,7 +737,12 @@ askBtn.addEventListener('click', async function () {
       body: JSON.stringify(body)
     });
     var data = await res.json().catch(function () { return null; });
-    askOut.textContent = (res.ok && data && data.answer) ? data.answer : askError(data);
+    if (res.ok && data && data.answer) {
+      var note = (body.notes && body.notes.length) ? '\n\n— ' + body.notes.join('\n— ') : '';
+      askOut.textContent = data.answer + note;
+    } else {
+      askOut.textContent = askError(data);
+    }
   } catch (e) {
     askOut.textContent = (e && e.message) ? e.message : 'حصل خطأ. جرب تاني.';
   } finally {
