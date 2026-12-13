@@ -526,7 +526,8 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/run';
+var BUILD = 'v6';
+var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
 var MAX_ATTACH_CHARS = 4200000; // base64 chars, under the server's 5MB body cap
 var MAX_TEXT_CHARS = 150000;    // extracted book text sent to the model
 
@@ -721,6 +722,43 @@ function askError(d) {
   return 'مش عارف أكمّل: ' + (d.message || d.error || 'خطأ غير معروف');
 }
 
+function showNetworkError() {
+  askOut.hidden = false;
+  askOut.textContent = 'مفيش اتصال بالسيرفر (' + BUILD + ').';
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = 'حدّث التطبيق';
+  b.style.cssText = 'display:block;margin-top:10px;font:inherit;padding:9px 14px;border-radius:999px;border:0;background:#0d7a6f;color:#fff;cursor:pointer';
+  b.addEventListener('click', function () {
+    try { sessionStorage.removeItem('refreshedFor'); } catch (e) {}
+    forceRefresh();
+  });
+  askOut.appendChild(b);
+}
+
+function forceRefresh() {
+  var go = function () { location.replace(location.pathname + '?fresh=' + Date.now()); };
+  var jobs = [];
+  try { if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+  try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+  Promise.all(jobs).then(go).catch(go);
+}
+
+function checkBuild() {
+  fetch('version.json?ts=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || !d.v || d.v === BUILD) return;
+      var already = false;
+      try { already = sessionStorage.getItem('refreshedFor') === '1'; } catch (e) {}
+      if (already) return;
+      try { sessionStorage.setItem('refreshedFor', '1'); } catch (e) {}
+      forceRefresh();
+    })
+    .catch(function () {});
+}
+setTimeout(checkBuild, 1200);
+
 askBtn.addEventListener('click', async function () {
   var prompt = askInput.value.trim();
   if (!prompt && !pickedFile) { say('اكتب طلبك أو ارفق ملف الأول.'); return; }
@@ -737,7 +775,7 @@ askBtn.addEventListener('click', async function () {
         res = await fetch(ASK_ENDPOINT, {
           method: 'POST',
           cache: 'no-store',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-App-Build': BUILD },
           body: JSON.stringify(body)
         });
         data = await res.json().catch(function () { return null; });
@@ -751,7 +789,7 @@ askBtn.addEventListener('click', async function () {
         }
       }
     }
-    if (lastErr) throw lastErr;
+    if (lastErr) { showNetworkError(); return; }
     if (res.ok && data && data.answer) {
       var note = (body.notes && body.notes.length) ? '\n\n— ' + body.notes.join('\n— ') : '';
       askOut.textContent = data.answer + note;
@@ -768,7 +806,22 @@ askBtn.addEventListener('click', async function () {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      reg.update().catch(function () {});
+      reg.addEventListener('updatefound', function () {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'activated') {
+            var done = false;
+            try { done = sessionStorage.getItem('swReloaded') === '1'; } catch (e) {}
+            if (done) return;
+            try { sessionStorage.setItem('swReloaded', '1'); } catch (e) {}
+            setTimeout(function () { location.reload(); }, 300);
+          }
+        });
+      });
+    }).catch(function () {});
   });
 }
 </script>
