@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "أدوات الذكاء الاصطناعي المجانية",
+  "short_name": "أدوات AI",
+  "description": "23 أداة ذكاء اصطناعي مجانية: قوية في إيه، والمجاني بيقف عند إيه، وتروح لمين بعدها.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#f4efec",
+  "theme_color": "#0d5f57",
+  "categories": ["productivity", "utilities", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

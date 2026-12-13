@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أدوات الذكاء الاصطناعي المجانية</title>
+<meta name="description" content="23 أداة ذكاء اصطناعي مجانية: كل واحدة قوية في إيه فعلًا، والمجاني بيقف عند إيه، وتروح لمين بعدها.">
+<meta name="theme-color" content="#0d5f57">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="أدوات AI">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root {
+    --page: #f4efec;
+    --card: #fffdfb;
+    --ink: #1d1815;
+    --ink-2: #4a423c;
+    --ink-3: #8a7d73;
+    --hair: #eee7e1;
+    --teal: #0d5f57;
+    --teal-wash: #e8f3f1;
+    --amber: #b45309;
+    --amber-wash: #fdf3e7;
+    --focus: #0d5f57;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+    line-height: 1.7;
+    padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px);
+  }
+  .card {
+    background: var(--card);
+    max-width: 880px;
+    margin: 12px auto;
+    padding: 22px 16px 20px;
+    border-radius: 20px;
+    box-shadow: 0 1px 2px rgba(29, 24, 21, .05), 0 18px 40px -28px rgba(29, 24, 21, .35);
+  }
+  h1 {
+    font-size: clamp(21px, 5.4vw, 29px);
+    line-height: 1.35;
+    margin: 0 0 4px;
+    font-weight: 700;
+    letter-spacing: -.2px;
+  }
+  .fact {
+    margin: 0 0 10px;
+    font-size: 12.5px;
+    color: var(--teal);
+    font-weight: 600;
+  }
+  .intro { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+  .callout {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #f6f1ec;
+    border-inline-start: 3px solid var(--teal);
+  }
+  .callout.warn {
+    background: var(--amber-wash);
+    border-inline-start-color: var(--amber);
+  }
+  .callout h2 {
+    margin: 0 0 4px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .callout p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+  section.block { margin-top: 26px; }
+  .block-title {
+    margin: 0 0 10px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--teal);
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font: inherit;
+    font-size: 14px;
+    min-height: 40px;
+    padding: 8px 15px;
+    border-radius: 999px;
+    border: 1px solid #ded5cc;
+    background: #fff;
+    color: #3f3733;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #fff;
+    font-weight: 600;
+  }
+  .pick {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #f3f8f7;
+    border: 1px solid #d9e6e3;
+  }
+  .pick[hidden] { display: none; }
+  .pick-label { margin: 0; font-size: 12px; color: var(--ink-3); }
+  .pick-name {
+    margin: 2px 0 6px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+    direction: ltr;
+    text-align: right;
+    unicode-bidi: isolate;
+  }
+  .pick-why { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); }
+  .pick-then { margin: 12px 0 0; font-size: 13px; color: var(--ink-2); }
+  .hint { margin: 12px 0 0; font-size: 13px; color: var(--ink-3); }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid #d8cfc7;
+    background: #fff;
+    color: #2f2a26;
+  }
+  .btn-primary {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #fff;
+  }
+  .btn-small {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .btn:active { transform: translateY(1px); }
+  .groups { margin-top: 26px; }
+  .col { display: flex; flex-direction: column; gap: 26px; }
+  .group h2 {
+    margin: 0 0 4px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--teal);
+    padding-bottom: 6px;
+    border-bottom: 1px solid #dfeeea;
+  }
+  .tool {
+    padding: 12px 0;
+    border-top: 1px solid var(--hair);
+  }
+  .tool:first-of-type { border-top: 0; padding-top: 6px; }
+  .tool:last-of-type { padding-bottom: 2px; }
+  .tool-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-bottom: 6px;
+  }
+  .name {
+    font-size: 15.5px;
+    font-weight: 650;
+    color: var(--ink);
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .badge {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+    color: var(--teal);
+    background: var(--teal-wash);
+  }
+  .badge.limit {
+    color: #6b6058;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px #ded5cc;
+  }
+  .open { margin-inline-start: auto; }
+  .factline { margin: 0; font-size: 13.5px; line-height: 1.65; }
+  .factline dt {
+    margin: 9px 0 1px;
+    color: var(--ink-3);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .factline dt:first-of-type { margin-top: 0; }
+  .factline dd { margin: 0; color: var(--ink-2); }
+  footer {
+    margin-top: 26px;
+    padding-top: 14px;
+    border-top: 1px solid var(--hair);
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  footer p { margin: 0; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  #installBtn[hidden] { display: none; }
+  @media (min-width: 760px) {
+    .card { padding: 34px 38px 30px; margin: 28px auto; border-radius: 24px; }
+    .groups { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; align-items: start; }
+    .col + .col { margin-top: 0; }
+    .factline { display: grid; grid-template-columns: 96px 1fr; gap: 2px 10px; }
+    .factline dt { margin: 0; padding-top: 3px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pick { animation: fade .18s ease-out; }
+    @keyframes fade { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <h1>أدوات الذكاء الاصطناعي المجانية</h1>
+    <p class="fact">23 أداة، وكل واحدة مكتوب حدها</p>
+    <p class="intro">غرفة التحكم: اختار انت عايز تعمل إيه وهقولك تفتح أنهي أداة. ومع كل أداة: هي قوية في إيه فعلًا، المجاني بيقف عند إيه، وتروح لمين بعدها.</p>
+  </header>
+
+  <div class="callout">
+    <h2>الأدوات بتفتح برّه الصفحة</h2>
+    <p>كل زرار هنا بيفتح الموقع نفسه في تاب جديد، في المتصفح بتاعك وبحسابك انت. الصفحة دي مش بتشوف اللي بتعمله جوه الأدوات، ومفيش حاجة بتتسجل عندها.</p>
+  </div>
+
+  <section class="block">
+    <h2 class="block-title">عايز تعمل إيه؟</h2>
+    <div class="chips" id="chips" role="group" aria-label="اختار الشغلانة"></div>
+    <div class="pick" id="pick" hidden>
+      <p class="pick-label">أفضل حاجة للشغلانة دي</p>
+      <p class="pick-name" id="pickName"></p>
+      <p class="pick-why" id="pickWhy"></p>
+      <a class="btn btn-primary" id="pickLink" href="#" target="_blank" rel="noopener">افتح الأداة</a>
+      <p class="pick-then" id="pickThen"></p>
+    </div>
+    <p class="hint" id="hint">اختار من فوق، وأنا أقولك تفتح أنهي أداة وليه.</p>
+  </section>
+
+  <div class="groups" id="groups"></div>
+
+  <div class="callout warn">
+    <h2>مفيش أداة غير محدودة</h2>
+    <p>اللي بيوعد بكلود أو جي بي تي غير محدود مجانًا غالبًا بيستخدم حساب مشترك أو مفتاح مسروق، وحسابك بيتقفل. اللي هنا هو الفري الرسمي، بحدوده.</p>
+  </div>
+
+  <div class="callout">
+    <h2>حطها على الشاشة الرئيسية</h2>
+    <p id="installNote">من Safari: دوس زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية». من Chrome: القائمة (3 نقط) وبعدين «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». هتفتح زي أي تطبيق، وبتشتغل من غير نت.</p>
+    <p style="margin-top:10px"><button class="btn btn-primary" id="installBtn" type="button" hidden>ثبّت التطبيق</button></p>
+  </div>
+
+  <footer>
+    <p>الحدود دي من صفحات الشركات نفسها يوم 14 ديسمبر 2026. اللي مش مكتوب معاه رقم، الشركة مش بتعلن الرقم على صفحتها، والحدود بتتغير.</p>
+  </footer>
+</main>
+
+<script>
+var JOBS = [
+  { label: 'ملف أو محاضرة', pick: 'Gemini Notebook', url: 'https://notebook.google/',
+    why: 'ترفع الملف وتسأله منه، وهو بيقولك جاب المعلومة من أنهي صفحة، وبيعمل ملخص صوتي تسمعه.',
+    then: 'لو الملف أكبر من حدود النوتبوك، استخدم Google AI Studio.' },
+  { label: 'بحث بمصادر', pick: 'Perplexity', url: 'https://www.perplexity.ai/',
+    why: 'إجابة مختصرة وكل جملة معاها لينك مصدرها، فتتحقق بنفسك.',
+    then: 'للأوراق العلمية: Consensus, وللمراجعة الكبيرة: Elicit.' },
+  { label: 'مسألة صعبة', pick: 'DeepSeek', url: 'https://chat.deepseek.com/',
+    why: 'أقوى تفكير مجاني، وبيوريك خطوات الحل كاملة تراجعها.',
+    then: 'لو مش راضي يرد من الزحمة: Claude, وبعده ChatGPT.' },
+  { label: 'كود أو مشروع', pick: 'GitHub Copilot', url: 'https://github.com/features/copilot',
+    why: 'جوه VS Code بيكمل ويشرح ويراجع، وفيه بلان مجاني بحساب جيت هاب.',
+    then: 'لو الشغل على مشروع كامل: Cursor, أو Claude وDeepSeek في المتصفح.' },
+  { label: 'صورة', pick: 'Ideogram', url: 'https://ideogram.ai/',
+    why: 'أحسن واحد في النص جوه الصورة واللوجوهات.',
+    then: 'لو عايز تحكم في الستايل: Leonardo, وللاستخدام التجاري: Firefly.' },
+  { label: 'عرض أو برزنتيشن', pick: 'Gamma', url: 'https://gamma.app/',
+    why: 'تحط النص أو الملف ويطلعلك عرض جاهز تعدل عليه من الموبايل.',
+    then: 'لو خلص كريدت جاما: Canva, أو Google Slides مع Gemini.' },
+  { label: 'ترجمة أو تصحيح', pick: 'DeepL', url: 'https://www.deepl.com/',
+    why: 'أدق ترجمة وبيحافظ على شكل النص.',
+    then: 'للتصحيح وانت بتكتب: Grammarly, ولإعادة الصياغة: QuillBot.' },
+  { label: 'سؤال سريع', pick: 'Gemini', url: 'https://gemini.google.com/',
+    why: 'أسرع واحد في الرد من الموبايل، ومربوط بالبحث والصور.',
+    then: 'لو محتاج إجابة أطول وأدق: ChatGPT أو Claude.' },
+  { label: 'صوت', pick: 'ElevenLabs', url: 'https://elevenlabs.io/',
+    why: 'أفضل صوت عربي طبيعي من نص.',
+    then: 'لصوت من ملفاتك من غير ما تكتب: Gemini Notebook.' }
+];
+
+var SECTIONS = [
+  { label: 'شغل جد: مستندات وتفكير', tools: [
+    { name: 'Gemini Notebook', url: 'https://notebook.google/', limited: false,
+      strong: 'المعروف قبل كده بـ NotebookLM. ترفع كتب ومحاضرات طويلة، ويسألك منها وهو ماسك للمصدر ويقولك جاب المعلومة منين، ويعملك ملخص صوتي تسمعه وانت ماشي.',
+      stops: 'سقف لعدد الملخصات الصوتية والتقارير في اليوم، وعدد المصادر جوه النوتبوك الواحد محدود.',
+      next: 'Google AI Studio لو محتاج ترفع ملف أكبر وتسأل عليه من غير ملخص صوتي.' },
+    { name: 'Google AI Studio', url: 'https://aistudio.google.com/', limited: true,
+      strong: 'أوسع فري تير في السوق: كل موديلات Gemini تقريبًا، سياق طويل جدًا، رفع PDF وصور، وتجربة برومبت من غير ما تدفع.',
+      stops: 'حدود طلبات في الدقيقة وفي اليوم لكل موديل، والموديلات الأقوى سقفها أقل. مش شات متتابع زي التطبيقات التانية.',
+      next: 'Gemini في المتصفح للمحادثة العادية، أو Claude للنصوص الطويلة.' },
+    { name: 'Claude', url: 'https://claude.ai/', limited: true,
+      strong: 'أحسن واحد في القراءة الطويلة والكتابة المرتبة والتفكير الهادي. بيرفع ملفات وبيشتغل على نصوص كبيرة من غير ما يتوه.',
+      stops: 'سقف رسائل على نافذة 5 ساعات، وأول ما يخلص الشات بيتقفل لحد ما النافذة تتجدد. الموديلات الأقوى وأداة الكود مش في المجاني.',
+      next: 'DeepSeek للتفكير، أو AI Studio لو محتاج سياق أطول.' },
+    { name: 'ChatGPT', url: 'https://chatgpt.com/', limited: true,
+      strong: 'أشمل واحد: كلام وملفات وصور وتحليل بيانات وكود في مكان واحد. المجاني بياخد موديلات GPT-6.1 Terra وGPT-6 Luna.',
+      stops: 'الموديلات الأعلى زي Sol وAstra والبلاكات مش في المجاني، وفيه سقف رسائل وصور بيتقفل كل شوية وبيفتح بعدها.',
+      next: 'Gemini أو DeepSeek للموديلات التقيلة، وAI Studio لو محتاج سياق أطول.' },
+    { name: 'DeepSeek', url: 'https://chat.deepseek.com/', limited: false,
+      strong: 'تفكير ومسائل وكود على مستوى المدفوع، وبيرجعلك خطوات التفكير كاملة تقدر تراجعها.',
+      stops: 'مفيش فلوس خالص، بس في وقت الزحمة بيرفض يرد أو بيوقف التفكير، وفيه سقف رسائل يومي مش معلن.',
+      next: 'Claude أو ChatGPT لو محتاج يشتغل في أي وقت من غير انتظار.' }
+  ]},
+  { label: 'بحث بمصادر', tools: [
+    { name: 'Perplexity', url: 'https://www.perplexity.ai/', limited: true,
+      strong: 'بحث في النت بإجابة مختصرة وكل جملة معاها مصدرها. أحسن واحد للأسئلة اللي محتاجة دليل مش رأي.',
+      stops: 'عدد محدود من البحث المعمق (Pro) في اليوم، وبعده بيرجع للبحث العادي. بلاكه بياخد 10,000 كريدت شهريًا.',
+      next: 'Consensus وElicit للأبحاث العلمية، وGemini Notebook لو المصادر عندك أصلًا.' },
+    { name: 'Consensus', url: 'https://consensus.app/', limited: true,
+      strong: 'بيدور في أوراق علمية محكّمة ويرجعلك اللي الأبحاث قالته فعلًا، مش رأي موديل.',
+      stops: 'كريدت محدود في الشهر، وبيخلص لو بتسأل كتير.',
+      next: 'Elicit لو محتاج جداول مقارنة بين الأبحاث.' },
+    { name: 'Elicit', url: 'https://elicit.com/', limited: true,
+      strong: 'بيسحب من عشرات الأوراق جدول واحد: العينة والطريقة والنتيجة. مفيد لمراجعة الأدبيات.',
+      stops: 'كريدت شهري محدود، وبيخلص بسرعة في المراجعة الكبيرة.',
+      next: 'Consensus للأسئلة السريعة، وGemini Notebook للمراجعة الكبيرة.' }
+  ]},
+  { label: 'برمجة', tools: [
+    { name: 'GitHub Copilot', url: 'https://github.com/features/copilot', limited: true,
+      strong: 'أكمل كود جوه VS Code وبيشرح ويراجع، وفيه بلان مجاني بحساب جيت هاب.',
+      stops: '2,000 إكمال كود في الشهر، والشات والـ agent على رصيد كريدت محدود.',
+      next: 'Cursor, أو Claude وDeepSeek في المتصفح للكود اللي بره المحرر.' },
+    { name: 'Cursor', url: 'https://cursor.com/', limited: true,
+      strong: 'محرر كامل بيعدل ملفات المشروع معاك ويفهم الريبو كله، مش سطر سطر.',
+      stops: 'استخدام محدود جدًا للـ agent والطلبات السريعة في البلان المجاني، وبيخلص في يوم شغل حقيقي.',
+      next: 'Copilot Free, أو Claude وDeepSeek للكود في المتصفح.' }
+  ]},
+  { label: 'مساعد يومي سريع', tools: [
+    { name: 'Gemini', url: 'https://gemini.google.com/', limited: false,
+      strong: 'أسرع مساعد يومي: بحث وصور وقراءة ملفات من درايف وتعديل صور، وكله من الموبايل.',
+      stops: 'سقف استخدام يومي، والبلاكات بتدي ضعف أو أربع أضعاف الاستخدام (من صفحة جوجل نفسها).',
+      next: 'AI Studio لو محتاج حدود أعلى، أو ChatGPT.' },
+    { name: 'Microsoft Copilot', url: 'https://copilot.microsoft.com/', limited: false,
+      strong: 'من مايكروسوفت، مربوط بالبحث وبيولّد صور، ومفيد لو شغلك على Office.',
+      stops: 'سقف استخدام يومي في النسخة المجانية، والموديلات الأقوى في المدفوع.',
+      next: 'Gemini أو ChatGPT.' }
+  ]},
+  { label: 'صور', tools: [
+    { name: 'Ideogram', url: 'https://ideogram.ai/', limited: true,
+      strong: 'أحسن واحد في كتابة نص جوه الصورة، ولوجوهات وستايلات جرافيك.',
+      stops: 'عدد صور محدود في اليوم بجودة أبطأ، والموديلات الجديدة بفلوس.',
+      next: 'Leonardo للتحكم، أو Firefly لو الصورة للشغل التجاري.' },
+    { name: 'Leonardo AI', url: 'https://leonardo.ai/', limited: true,
+      strong: 'تحكم دقيق في الستايل والإضاءة والتكوين، وموديلات كتير لكل نوع صورة.',
+      stops: 'كريدت يومي محدود وطابور أبطأ في المجاني.',
+      next: 'Ideogram لو محتاج نص جوه الصورة.' },
+    { name: 'Adobe Firefly', url: 'https://firefly.adobe.com/', limited: true,
+      strong: 'صور آمنة قانونيًا للاستخدام التجاري، ومربوطة بأدوبي.',
+      stops: 'كريدت شهري محدود بيتجدد، وبيخلص بسرعة لو بتولّد كتير.',
+      next: 'Leonardo أو Ideogram.' }
+  ]},
+  { label: 'عروض وبرزنتيشن', tools: [
+    { name: 'Gamma', url: 'https://gamma.app/', limited: true,
+      strong: 'عرض كامل من نص أو PDF في دقايق، وبيعدل عليه بسهولة من الموبايل.',
+      stops: '400 كريدت في الأول ومش بتتجدد خالص (من صفحة جاما نفسها).',
+      next: 'Canva, أو Google Slides مع Gemini.' },
+    { name: 'Canva', url: 'https://www.canva.com/', limited: true,
+      strong: 'تصميم وعروض وسوشيال كامل، وفيه أدوات ذكاء اصطناعي جوه المحرر نفسه.',
+      stops: 'أدوات الـ AI بكريدت محدود، وبعض العناصر والقوالب بفلوس.',
+      next: 'Gamma للعروض السريعة.' },
+    { name: 'Napkin AI', url: 'https://www.napkin.ai/', limited: true,
+      strong: 'يحوّل كلامك لدياجرامز ورسومات جاهزة للعرض أو البحث.',
+      stops: 'عدد محدود من الرسومات والتصدير في الشهر.',
+      next: 'Canva لو محتاج تحكم كامل في التصميم.' }
+  ]},
+  { label: 'كتابة وترجمة', tools: [
+    { name: 'Grammarly', url: 'https://www.grammarly.com/', limited: true,
+      strong: 'تصحيح إنجليزي وقواعد وأسلوب وانت بتكتب في أي مكان.',
+      stops: 'التصحيح الأساسي بس؛ إعادة الصياغة والأدوات الكاملة في المدفوع.',
+      next: 'Claude أو QuillBot.' },
+    { name: 'DeepL', url: 'https://www.deepl.com/', limited: true,
+      strong: 'أدق ترجمة للنصوص الطويلة، وبيحافظ على شكل النص وتنسيقه.',
+      stops: 'حد لعدد الحروف في المرة، وعدد ملفات قليل في الشهر.',
+      next: 'Gemini أو ChatGPT لو محتاج ترجمة مع تعديل الأسلوب.' },
+    { name: 'QuillBot', url: 'https://quillbot.com/', limited: true,
+      strong: 'إعادة صياغة وتلخيص وتدقيق سريع، مفيد في الكتابة الأكاديمية.',
+      stops: 'حد لعدد الكلمات في المرة، ووضعين بس من أوضاع الصياغة.',
+      next: 'Claude أو ChatGPT.' }
+  ]},
+  { label: 'صوت وموسيقى', tools: [
+    { name: 'ElevenLabs', url: 'https://elevenlabs.io/', limited: true,
+      strong: 'أفضل صوت عربي وإنجليزي طبيعي من نص، وبيحافظ على النبرة.',
+      stops: '10,000 كريدت في الشهر (حوالي 10 دقايق صوت), ومش مسموح بالاستخدام التجاري في المجاني.',
+      next: 'Gemini Notebook للصوت التلقائي من ملفاتك.' },
+    { name: 'Suno', url: 'https://suno.com/', limited: true,
+      strong: 'أغاني وموسيقى كاملة بكلمات من وصف بسيط.',
+      stops: 'كريدت يومي محدود، والأغاني المجانية مش للاستخدام التجاري.',
+      next: 'مفيش بديل مجاني بنفس الجودة، استنى الكريدت يتجدد.' }
+  ]}
+];
+
+function el(tag, cls, text) {
+  var node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function renderTool(tool) {
+  var wrap = el('div', 'tool');
+  var head = el('div', 'tool-head');
+  head.appendChild(el('span', 'name', tool.name));
+  head.appendChild(el('span', 'badge' + (tool.limited ? ' limit' : ''), tool.limited ? 'مجاني بحدود' : 'مجاني'));
+  var open = el('a', 'btn btn-small open', 'افتح');
+  open.href = tool.url;
+  open.target = '_blank';
+  open.rel = 'noopener';
+  open.setAttribute('aria-label', 'افتح ' + tool.name + ' في تاب جديد');
+  head.appendChild(open);
+  wrap.appendChild(head);
+
+  var dl = el('dl', 'factline');
+  [['قوي في', tool.strong], ['المجاني بيقف عند', tool.stops], ['لما يوقف', tool.next]].forEach(function (row) {
+    dl.appendChild(el('dt', null, row[0]));
+    dl.appendChild(el('dd', null, row[1]));
+  });
+  wrap.appendChild(dl);
+  return wrap;
+}
+
+function renderGroup(section) {
+  var g = el('section', 'group');
+  g.appendChild(el('h2', null, section.label));
+  section.tools.forEach(function (tool) { g.appendChild(renderTool(tool)); });
+  return g;
+}
+
+var groups = document.getElementById('groups');
+var mid = Math.ceil(SECTIONS.length / 2);
+[ SECTIONS.slice(0, mid), SECTIONS.slice(mid) ].forEach(function (part) {
+  var col = el('div', 'col');
+  part.forEach(function (section) { col.appendChild(renderGroup(section)); });
+  groups.appendChild(col);
+});
+
+var chips = document.getElementById('chips');
+var pickBox = document.getElementById('pick');
+var hint = document.getElementById('hint');
+var pickName = document.getElementById('pickName');
+var pickWhy = document.getElementById('pickWhy');
+var pickThen = document.getElementById('pickThen');
+var pickLink = document.getElementById('pickLink');
+
+JOBS.forEach(function (job) {
+  var b = el('button', 'chip', job.label);
+  b.type = 'button';
+  b.setAttribute('aria-pressed', 'false');
+  b.addEventListener('click', function () {
+    var on = b.getAttribute('aria-pressed') === 'true';
+    Array.prototype.forEach.call(chips.children, function (c) { c.setAttribute('aria-pressed', 'false'); });
+    if (on) {
+      b.setAttribute('aria-pressed', 'true');
+      pickBox.hidden = true;
+      hint.hidden = false;
+      return;
+    }
+    b.setAttribute('aria-pressed', 'true');
+    pickName.textContent = job.pick;
+    pickWhy.textContent = job.why;
+    pickThen.textContent = job.then;
+    pickLink.href = job.url;
+    pickLink.setAttribute('aria-label', 'افتح ' + job.pick);
+    pickBox.hidden = false;
+    hint.hidden = true;
+  });
+  chips.appendChild(b);
+});
+
+var deferredPrompt = null;
+var installBtn = document.getElementById('installBtn');
+var installNote = document.getElementById('installNote');
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.hidden = false;
+});
+installBtn.addEventListener('click', function () {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function () {
+    deferredPrompt = null;
+    installBtn.hidden = true;
+  });
+});
+window.addEventListener('appinstalled', function () {
+  installBtn.hidden = true;
+  installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
