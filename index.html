@@ -238,6 +238,7 @@
   <div class="callout">
     <h2>الأدوات بتفتح برّه الصفحة</h2>
     <p>كل زرار هنا بيفتح الموقع نفسه في تاب جديد، في المتصفح بتاعك وبحسابك انت. الصفحة دي مش بتشوف اللي بتعمله جوه الأدوات، ومفيش حاجة بتتسجل عندها.</p>
+    <p style="margin-top:8px">الاستثناء الوحيد: اللي بتكتبه في خانة «اكتب طلبك» بيتبعت للسيرفر بتاعك، وبعدين لجوجل عشان تجاوبك. مش بيتسجل عند حد تاني.</p>
   </div>
 
   <section class="block">
@@ -251,6 +252,14 @@
       <p class="pick-then" id="pickThen"></p>
     </div>
     <p class="hint" id="hint">اختار من فوق، وأنا أقولك تفتح أنهي أداة وليه.</p>
+  </section>
+
+  <section class="block" id="askBlock">
+    <h2 class="block-title">أو اكتب طلبك هنا</h2>
+    <p class="hint" style="margin-bottom:10px">اكتب بالبلدي اللي انت عايزه، وهتجيلك الإجابة في نفس المكان.</p>
+    <textarea id="askInput" rows="3" placeholder="مثال: اكتبلي مقدمة تقرير عن الضغط النفسي عند التمريض" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(0,0,0,.18);font:inherit;line-height:1.7;resize:vertical"></textarea>
+    <p style="margin-top:10px"><button class="btn btn-primary" id="askBtn" type="button">ابعت</button></p>
+    <div id="askOut" hidden style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.05);white-space:pre-wrap;line-height:1.8"></div>
   </section>
 
   <div class="groups" id="groups"></div>
@@ -509,6 +518,41 @@ installBtn.addEventListener('click', function () {
 window.addEventListener('appinstalled', function () {
   installBtn.hidden = true;
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
+});
+
+var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/run';
+var askInput = document.getElementById('askInput');
+var askBtn = document.getElementById('askBtn');
+var askOut = document.getElementById('askOut');
+
+function askError(d) {
+  if (!d) return 'حصل خطأ. جرب تاني.';
+  if (d.error === 'server_missing_key') return 'السيرفر مش لاقي المفتاح.';
+  if (d.status === 400) return 'المفتاح مش مقبول.';
+  if (d.status === 403) return 'المفتاح مش مفعّل على المشروع.';
+  if (d.status === 429) return 'خلص الحد المجاني دلوقتي. استنى دقيقة وجرب.';
+  if (d.status === 503) return 'الموديل مشغول. جرب بعد شوية.';
+  if (d.status === 500) return 'الموديل وقع. جرب تاني.';
+  return 'مش عارف أكمّل: ' + (d.message || d.error || 'خطأ غير معروف');
+}
+
+askBtn.addEventListener('click', function () {
+  var prompt = askInput.value.trim();
+  askOut.hidden = false;
+  if (!prompt) { askOut.textContent = 'اكتب طلبك الأول.'; return; }
+  askBtn.disabled = true;
+  askOut.textContent = 'بيفكر…';
+  fetch(ASK_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: prompt })
+  })
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (res) {
+      askOut.textContent = (res.ok && res.d.answer) ? res.d.answer : askError(res.d);
+    })
+    .catch(function () { askOut.textContent = 'مفيش اتصال بالسيرفر. جرب تاني.'; })
+    .then(function () { askBtn.disabled = false; });
 });
 
 if ('serviceWorker' in navigator) {
