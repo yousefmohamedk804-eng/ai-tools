@@ -527,9 +527,9 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var BUILD = 'v9';
+var BUILD = 'v10';
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
-var MAX_DOC_CHARS = 140000;
+var MAX_DOC_CHARS = 280000;
 var MAX_ATTACH_CHARS = 4200000;
 var MAX_FILES = 3;
 var MAX_TEXT_FILE = 150000;
@@ -706,11 +706,11 @@ function queryTerms(q) {
   return Object.keys(seen);
 }
 
-function pickPages(pages, query, budget) {
+function pickPages(pages, query, budget, extraTerms) {
   var withText = pages.filter(function (p) { return p.text && p.text.length > 0; });
   var totalChars = withText.reduce(function (s, p) { return s + p.text.length + 20; }, 0);
-  if (totalChars <= budget) return { chosen: withText, selected: false, totalChars: totalChars };
-  var terms = queryTerms(query);
+  if (totalChars <= budget) return { chosen: withText, selected: false, totalChars: totalChars, matched: withText.length };
+  var terms = queryTerms(query).concat((extraTerms || []).map(normAr));
   var scores = withText.map(function (p) {
     var t = normAr(p.text);
     var sc = 0;
@@ -739,7 +739,7 @@ function pickPages(pages, query, budget) {
     }
   }
   chosen.sort(function (a, b) { return a.n - b.n; });
-  return { chosen: chosen, selected: true, totalChars: totalChars };
+  return { chosen: chosen, selected: true, totalChars: totalChars, matched: ranked.length };
 }
 
 function docBlock(name, pick, totalPages) {
@@ -753,6 +753,22 @@ function docBlock(name, pick, totalPages) {
 function instructions() {
   return '\n---\nتعليمات: جاوب من النص اللي فوق بس. أي معلومة تاخدها من صفحة، اكتب رقمها في آخر الجملة بالشكل (صفحة 12). ' +
     'لو الإجابة مش موجودة في النص اللي معاك، قول بصراحة إنها مش موجودة في الجزء اللي قريته، ومتألفش حاجة.';
+}
+
+async function translateTerms(prompt) {
+  var ask = 'ترجم الكلمات المفتاحية الطبية دي للإنجليزي. ارجع كل كلمة في سطر لوحدها، من غير شرح ولا ترقيم:\n' + prompt;
+  try {
+    var res = await fetch(ASK_ENDPOINT, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-App-Build': BUILD },
+      body: JSON.stringify({ prompt: ask, attachments: [] })
+    });
+    var d = await res.json();
+    if (!d || !d.answer) return [];
+    return d.answer.split(/[\n,،]+/).map(function (x) { return x.replace(/^[-*\d.\s]+/, '').trim(); })
+      .filter(function (x) { return x.length > 2 && /^[A-Za-z\s-]+$/.test(x); }).slice(0, 12);
+  } catch (e) { return []; }
 }
 
 async function buildRequest(prompt, files) {
@@ -780,6 +796,11 @@ async function buildRequest(prompt, files) {
         body.notes.push(name + ': ملف صور، بعت أول ' + doc.images.length + ' صفحة من ' + doc.totalPages);
       } else {
         var pick = pickPages(doc.pages, queryForPick, MAX_DOC_CHARS);
+        if (pick.selected && !pick.matched) {
+          say('بدور في الكتاب بالكلمات المفتاحية…');
+          var extra = await translateTerms(queryForPick);
+          if (extra.length) pick = pickPages(doc.pages, queryForPick, MAX_DOC_CHARS, extra);
+        }
         docText += docBlock(name, pick, doc.totalPages);
         body.notes.push(name + ': ' + doc.totalPages + ' صفحة' +
           (pick.selected ? '، بعت ' + pick.chosen.length + ' صفحة أقرب لسؤالك من أصل ' + doc.totalPages : ''));
