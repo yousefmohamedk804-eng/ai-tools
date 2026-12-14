@@ -266,7 +266,7 @@
     <h2 class="block-title">اكتب طلبك، أو ابعت ملف</h2>
     <p class="hint" style="margin-bottom:10px">اكتب بالبلدي اللي انت عايزه. ارفق كتاب أو امتحان أو صورة أو فيديو، وأنا أشتغل عليه وأقولك جبت المعلومة من صفحة كام.</p>
     <textarea id="askInput" rows="3" placeholder="مثال: لخصلي الفصل الأول من الكتاب ده" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(0,0,0,.18);font:inherit;line-height:1.7;resize:vertical"></textarea>
-    <input id="fileInput" type="file" multiple accept=".pdf,.txt,.md,.csv,.json,.srt,image/*,video/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
+    <input id="fileInput" type="file" multiple accept=".pdf,.txt,.md,.csv,.json,.srt,image/*,video/*,audio/*,.mp3,.m4a,.wav,.ogg" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
     <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <button id="fileBtn" type="button" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.18);background:#fff;cursor:pointer">📎 ارفق ملف</button>
       <span class="hint" style="margin:0">لحد ٣ ملفات: كتاب + امتحان مثلاً</span>
@@ -279,6 +279,7 @@
       <button type="button" data-job="slides" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">بريزنتيشن</button>
       <button type="button" data-job="bank" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">بنك أسئلة</button>
       <button type="button" data-job="video" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">فيديو ← PDF</button>
+      <button type="button" data-job="audio" style="font:inherit;padding:9px 14px;border-radius:999px;border:1px solid rgba(13,122,111,.35);background:#eef7f5;color:#0d5c54;cursor:pointer">صوت ← PDF</button>
     </div>
     <p style="margin-top:10px"><button class="btn btn-primary" id="askBtn" type="button">ابعت</button></p>
     <div id="askOut" hidden style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.05);white-space:pre-wrap;line-height:1.8"></div>
@@ -553,7 +554,7 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var BUILD = 'v15';
+var BUILD = 'v16';
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
 var MAX_DOC_CHARS = 280000;
 var MAX_ATTACH_CHARS = 4200000;
@@ -1207,6 +1208,171 @@ async function jobMediaToPdf(files, extra) {
     (summary ? '<p><strong>الخلاصة:</strong> ' + esc(summary.trim()) + '</p>' : '') + cards);
 }
 
+function b64FromBytes(bytes) {
+  var out = '';
+  var chunk = 0x8000;
+  for (var i = 0; i < bytes.length; i += chunk) {
+    out += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(out);
+}
+
+function mp3Pieces(buf, maxBytes) {
+  var pieces = [];
+  var start = 0, last = 0, i = 0;
+  var brV1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  var brV2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  var srTable = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
+  while (i + 4 < buf.length) {
+    if (buf[i] === 0xFF && (buf[i + 1] & 0xE0) === 0xE0) {
+      var b1 = buf[i + 1], b2 = buf[i + 2];
+      var verBits = (b1 >> 3) & 3;
+      var layerBits = (b1 >> 1) & 3;
+      var brIdx = (b2 >> 4) & 15;
+      var srIdx = (b2 >> 2) & 3;
+      var pad = (b2 >> 1) & 1;
+      if (layerBits === 1 && brIdx > 0 && brIdx < 15 && srIdx !== 3) {
+        var isV1 = verBits === 3;
+        var bitrate = (isV1 ? brV1[brIdx] : brV2[brIdx]) * 1000;
+        var sr = srTable[isV1 ? 3 : (verBits === 2 ? 2 : 0)][srIdx];
+        var frameLen = Math.floor((isV1 ? 144 : 72) * bitrate / sr) + pad;
+        if (frameLen > 4 && i + frameLen <= buf.length) {
+          if (i - start >= maxBytes && last > start) {
+            pieces.push([start, last]);
+            start = last;
+          }
+          last = i + frameLen;
+          i = last;
+          continue;
+        }
+      }
+    }
+    i++;
+  }
+  if (last > start) pieces.push([start, last]);
+  if (!pieces.length) pieces.push([0, buf.length]);
+  return pieces;
+}
+
+function writeStr(view, off, str) {
+  for (var i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+}
+
+function wavFromSamples(samples, sampleRate) {
+  var len = samples.length;
+  var buf = new ArrayBuffer(44 + len * 2);
+  var v = new DataView(buf);
+  writeStr(v, 0, 'RIFF');
+  v.setUint32(4, 36 + len * 2, true);
+  writeStr(v, 8, 'WAVE');
+  writeStr(v, 12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  writeStr(v, 36, 'data');
+  v.setUint32(40, len * 2, true);
+  for (var i = 0; i < len; i++) {
+    var s = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return new Uint8Array(buf);
+}
+
+async function audioPiecesFromFile(file) {
+  var ab = await file.arrayBuffer();
+  var bytes = new Uint8Array(ab);
+  var isMp3 = /mp3|mpeg/i.test(file.type || '') || /\.mp3$/i.test(file.name || '');
+  if (isMp3) {
+    var ranges = mp3Pieces(bytes, 460000);
+    return ranges.map(function (r, i) {
+      return { index: i, mime: 'audio/mp3', data: b64FromBytes(bytes.subarray(r[0], r[1])) };
+    });
+  }
+  var ctx = new (window.AudioContext || window.webkitAudioContext)();
+  var decoded = await ctx.decodeAudioData(ab.slice(0));
+  var sr = decoded.sampleRate;
+  var ch = decoded.numberOfChannels;
+  var mono = new Float32Array(decoded.length);
+  for (var c = 0; c < ch; c++) {
+    var d = decoded.getChannelData(c);
+    for (var i = 0; i < d.length; i++) mono[i] += d[i] / ch;
+  }
+  var target = 8000;
+  var factor = Math.max(1, Math.round(sr / target));
+  var outLen = Math.floor(mono.length / factor);
+  var down = new Float32Array(outLen);
+  for (var j = 0; j < outLen; j++) {
+    var sum = 0;
+    for (var k = 0; k < factor; k++) sum += mono[j * factor + k];
+    down[j] = sum / factor;
+  }
+  if (outLen / target > 15 * 60) {
+    throw new Error('التسجيل أطول من ١٥ دقيقة وبصيغة مش mp3. حوّله mp3 أو ابعتهولي في الشات.');
+  }
+  var perPiece = target * 25;
+  var pieces = [];
+  for (var p = 0; p < outLen; p += perPiece) {
+    var slice = down.subarray(p, Math.min(outLen, p + perPiece));
+    pieces.push({ index: pieces.length, mime: 'audio/wav', data: b64FromBytes(wavFromSamples(slice, target)) });
+  }
+  try { ctx.close(); } catch (e) {}
+  return pieces;
+}
+
+async function jobAudioToPdf(files, extra) {
+  var file = null;
+  for (var i = 0; i < files.length; i++) {
+    var t = (files[i].type || '').toLowerCase();
+    if (/^audio\//.test(t) || /\.(mp3|m4a|wav|ogg|opus|aac|flac)$/i.test(files[i].name || '')) { file = files[i]; break; }
+  }
+  if (!file) throw new Error('ارفق ملف صوت (mp3 أو m4a أو wav).');
+  say('بجهز التسجيل…');
+  var pieces = await audioPiecesFromFile(file);
+  if (pieces.length > 400) throw new Error('التسجيل طويل جدًا على الطريقة دي (' + pieces.length + ' جزء). ابعتهولي في الشات وأنا أعمله.');
+  var results = new Array(pieces.length);
+  var done = 0;
+  var failed = 0;
+  for (var b = 0; b < pieces.length; b += 3) {
+    var batch = pieces.slice(b, b + 3);
+    await Promise.all(batch.map(async function (pc) {
+      var prompt = 'فرّغ الكلام اللي في التسجيل ده نصًا بالعربي، سطر لكل جملة، وحط توقيت تقريبي كل ما تقدر. ' +
+        'لو مفيش كلام واضح اكتب: (مفيش كلام واضح). الجزء رقم ' + (pc.index + 1) + ' من ' + pieces.length + '.';
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          var r = await fetch(ASK_ENDPOINT, {
+            method: 'POST', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', 'X-App-Build': BUILD },
+            body: JSON.stringify({ prompt: prompt, attachments: [{ mime: pc.mime, data: pc.data }] })
+          });
+          var d = await r.json().catch(function () { return null; });
+          if (r.ok && d && d.answer) { results[pc.index] = d.answer; done++; return; }
+          throw new Error((d && (d.message || d.error)) || ('HTTP ' + r.status));
+        } catch (e) {
+          if (attempt === 1) { results[pc.index] = '— (الجزء ده فشل: ' + ((e && e.message) || 'خطأ') + ')'; failed++; done++; }
+          else await new Promise(function (res) { setTimeout(res, 1200); });
+        }
+      }
+    }));
+    say('بفرّغ الصوت… ' + done + ' من ' + pieces.length + (failed ? ' (فشل ' + failed + ')' : ''));
+  }
+  var joined = results.join('\n').slice(0, 60000);
+  say('بكتب الخلاصة…');
+  var summary = '';
+  try {
+    summary = await askModel('ده تفريغ تسجيل. اكتب ملخص مرتب في نقاط بالعربي المصري، وأهم ٥ حاجات لازم الطالب يفتكرها.\n\n' + joined);
+  } catch (e) { summary = ''; }
+  var body = summary ? '<h2 style="margin:6px 0 10px;font-size:16px">الخلاصة</h2>' + docParagraphs(summary) : '';
+  body += '<h2 style="margin:18px 0 8px;font-size:16px">التفريغ الكامل</h2>';
+  results.forEach(function (r, i) {
+    body += '<h3 style="margin:14px 0 4px;font-size:14px;color:#0d5c54">الجزء ' + (i + 1) + '</h3>' + docParagraphs(r || '');
+  });
+  renderDoc('التسجيل في PDF', '<p style="color:#666;font-size:13px">' + esc(file.name) + ' · ' + pieces.length + ' جزء' + (failed ? ' · فشل ' + failed : '') + '</p>' + body);
+}
+
 document.getElementById('jobs').addEventListener('click', async function (e) {
   var b = e.target;
   while (b && b !== this && !(b.getAttribute && b.getAttribute('data-job'))) b = b.parentNode;
@@ -1223,6 +1389,7 @@ document.getElementById('jobs').addEventListener('click', async function (e) {
     else if (job === 'slides') await jobSlides(pickedFiles, extra);
     else if (job === 'bank') await jobBank(pickedFiles, extra);
     else if (job === 'video') await jobMediaToPdf(pickedFiles, extra);
+    else if (job === 'audio') await jobAudioToPdf(pickedFiles, extra);
   } catch (err) {
     say((err && err.message) ? err.message : 'حصل خطأ. جرب تاني.');
   } finally {
