@@ -554,7 +554,7 @@ window.addEventListener('appinstalled', function () {
   installNote.textContent = 'اتثبتت. هتلاقيها على الشاشة الرئيسية وبتفتح ملء الشاشة.';
 });
 
-var BUILD = 'v16';
+var BUILD = 'v17';
 var ASK_ENDPOINT = 'https://yousef-ai-tools-server.netlify.app/api/v2/run';
 var MAX_DOC_CHARS = 280000;
 var MAX_ATTACH_CHARS = 4200000;
@@ -936,6 +936,7 @@ function renderDoc(title, html) {
   docBody.innerHTML = html;
   docView.hidden = false;
   docView.scrollTop = 0;
+  say('تم ✔ جاهز — تقدر تحفظه من الزرار اللي فوق.');
 }
 
 function docParagraphs(text) {
@@ -1282,6 +1283,27 @@ function wavFromSamples(samples, sampleRate) {
   return new Uint8Array(buf);
 }
 
+function audioDurationOf(ab) {
+  return new Promise(function (res) {
+    var url = '', done = false;
+    function finish(v) {
+      if (done) return;
+      done = true;
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      res(v || 0);
+    }
+    try {
+      url = URL.createObjectURL(new Blob([ab]));
+      var a = document.createElement('audio');
+      a.preload = 'metadata';
+      a.onloadedmetadata = function () { finish(isFinite(a.duration) ? a.duration : 0); };
+      a.onerror = function () { finish(0); };
+      setTimeout(function () { finish(0); }, 8000);
+      a.src = url;
+    } catch (e) { res(0); }
+  });
+}
+
 async function audioPiecesFromFile(file) {
   var ab = await file.arrayBuffer();
   var bytes = new Uint8Array(ab);
@@ -1289,8 +1311,12 @@ async function audioPiecesFromFile(file) {
   if (isMp3) {
     var ranges = mp3Pieces(bytes, 460000);
     return ranges.map(function (r, i) {
-      return { index: i, mime: 'audio/mp3', data: b64FromBytes(bytes.subarray(r[0], r[1])) };
+      return { index: i, mime: 'audio/mp3', get: function () { return b64FromBytes(bytes.subarray(r[0], r[1])); } };
     });
+  }
+  var dur = await audioDurationOf(ab);
+  if (dur > 15 * 60) {
+    throw new Error('التسجيل أطول من ١٥ دقيقة وبصيغة مش mp3. حوّله mp3 (أو ابعتلي أجزاء منه في الشات) وأنا أعمله.');
   }
   var ctx = new (window.AudioContext || window.webkitAudioContext)();
   var decoded = await ctx.decodeAudioData(ab.slice(0));
@@ -1317,7 +1343,9 @@ async function audioPiecesFromFile(file) {
   var pieces = [];
   for (var p = 0; p < outLen; p += perPiece) {
     var slice = down.subarray(p, Math.min(outLen, p + perPiece));
-    pieces.push({ index: pieces.length, mime: 'audio/wav', data: b64FromBytes(wavFromSamples(slice, target)) });
+    (function (sl) {
+      pieces.push({ index: pieces.length, mime: 'audio/wav', get: function () { return b64FromBytes(wavFromSamples(sl, target)); } });
+    })(slice);
   }
   try { ctx.close(); } catch (e) {}
   return pieces;
@@ -1346,7 +1374,7 @@ async function jobAudioToPdf(files, extra) {
           var r = await fetch(ASK_ENDPOINT, {
             method: 'POST', cache: 'no-store',
             headers: { 'Content-Type': 'application/json', 'X-App-Build': BUILD },
-            body: JSON.stringify({ prompt: prompt, attachments: [{ mime: pc.mime, data: pc.data }] })
+            body: JSON.stringify({ prompt: prompt, attachments: [{ mime: pc.mime, data: pc.get() }] })
           });
           var d = await r.json().catch(function () { return null; });
           if (r.ok && d && d.answer) { results[pc.index] = d.answer; done++; return; }
